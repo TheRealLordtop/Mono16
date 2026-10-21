@@ -37,5 +37,7 @@
 // #define ER 0xE
 // #define ER 0xF
 
+#define FB_ADR 0x0B50
+
 #endif
 

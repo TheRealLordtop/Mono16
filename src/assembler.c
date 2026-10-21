@@ -121,12 +121,14 @@ char** tokenize_insn(char* insn_str) {
     return tokens;
 }
 
-uint16_t parse_reg(char *str, uint16_t *reg_ptr) {
+int parse_reg(char *str, uint16_t *reg_ptr) {
     if (strlen(str) != 2)
         return 1;
 
     for (int i = 0; i < 16; i++) {
-        if (strcmp(str, reg_maps[i].str) == 0) {
+        char *reg_str = reg_maps[i].str;
+
+        if (str[0] == reg_str[0] && str[1] == reg_str[1]) {
             *reg_ptr = reg_maps[i].reg;
             return 0;
         }
@@ -140,7 +142,10 @@ int parse_op(char *str, uint16_t *op_ptr) {
         return 1;
 
     for (int i = 0; i < 16; i++) {
-        if (strcmp(str, op_maps[i].str) == 0) {
+        char *op_str = op_maps[i].str;
+
+
+        if (str[0] == op_str[0] && str[1] == op_str[1] && str[2] == op_str[2]) {
             *op_ptr = op_maps[i].op;
             return 0;
         }
@@ -221,6 +226,8 @@ int parse_insn(char **tokens, uint16_t *insn_ptr) {
         case SHL:
             err = parse_reg(tokens[1], &reg);
 
+            // printf("INSN PARSING REG1 \"%s\" STATUS: %d\n", tokens[1], err);
+
             if (err)
                 return err;
 
@@ -228,12 +235,16 @@ int parse_insn(char **tokens, uint16_t *insn_ptr) {
 
             err = parse_reg(tokens[2], &reg);
 
+            // printf("INSN PARSING REG2 \"%s\" STATUS: %d\n", tokens[2], err);
+
             if (err)
                 return err;
 
             insn |= ((reg & 0x000F) << 4);
             
             err = parse_reg(tokens[3], &reg);
+
+            // printf("INSN PARSING REG3 \"%s\" STATUS: %d\n", tokens[3], err);
 
             if (err)
                 return err;
@@ -323,11 +334,11 @@ char* compile(char** insn_text) {
 
 
         err = parse_insn(tokens, &insn);
+        printf("STATUS: %d\n", err);
 
         if (err)
             return NULL;
 
-        printf("STATUS: %d\n", err);
         printf("PARSED: %04X\n\n", insn);
 
         code[j] = (insn >> 8);
