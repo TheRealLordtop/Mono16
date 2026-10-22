@@ -53,6 +53,9 @@ int run_cpu() {
     uint8_t  rz =    insn & 0x000F;
 
     regs[IR] = insn;
+        
+    printf("INSTRUCTION: %04X\n", insn);
+
     regs[PC] += 2;
 
     switch (op) {

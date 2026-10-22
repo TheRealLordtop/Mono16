@@ -11,7 +11,7 @@ int main(int argc, char **argv) {
     if (argc < 2)
         return 1;
 
-    err = load_prog(argv[1], 256);
+    err = load_prog(argv[1], 65536);
 
     if (err)
         return err;
@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
 
         cpu_stop = run_cpu();
 
-        usleep(500000);
+        usleep(5000);
 
         printf("CPU_STOP: %d\n", cpu_stop);
 
