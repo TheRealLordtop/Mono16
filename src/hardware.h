@@ -1,16 +1,16 @@
 #ifndef HARDWARE_H
 #define HARDWARE_H
 
-#define MEM_SIZE (1 << 12)
+#define MEM_SIZE (1 << 16)
 
 #define NOP 0x0000
 #define MOV 0x1000
-#define LDR 0x2000
-#define LDI 0x3000
-#define LDA 0x4000
-#define STR 0x5000
-#define JMP 0x6000
-#define JIZ 0x7000
+#define LDI 0x2000
+#define LDR 0x3000
+#define STR 0x4000
+#define JMP 0x5000
+#define JIS 0x6000
+#define CMP 0x7000
 #define ADD 0x8000
 #define SUB 0x9000
 #define AND 0xA000
@@ -28,16 +28,25 @@
 #define R5 0x5
 #define R6 0x6
 #define R7 0x7
-#define PC 0x8
-// #define ER 0x9
-#define SP 0xA
+#define R8 0x8
+#define R9 0x9
+#define RA 0xA
 #define BP 0xB
-#define AR 0xC
-// #define ER 0xD
-// #define ER 0xE
-// #define ER 0xF
+#define SP 0xC
+#define PC 0xD
+#define IR 0xE
+#define FL 0xF
 
-#define FB_ADR 0x0B50
+#define CF 0x8
+#define OF 0x4
+#define SF 0x2
+#define ZF 0x1
+
+// Display
+
+#define BMP_ROM_SIZE 128 // (((16 * 16) * 4) / 8)
+#define FB_SIZE 1200 
+
 
 #endif
 

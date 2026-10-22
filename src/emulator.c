@@ -7,10 +7,13 @@
 #include "emulator.h"
 #include "hardware.h"
 
-void dump_regs(uint16_t *regs) {
+uint8_t mem[MEM_SIZE];
+uint16_t regs[16];
+
+void dump_regs() {
     for (int i = 0; i < 16; i++) {
-        if (i >= R0 && i <= R7)
-            printf("R%01X: %02X\n", i, regs[i]);
+        if (i >= R0 && i <= RA)
+            printf("R%01X: %04X\n", i, regs[i]);
 
         if (i == PC)
             printf("PC: %04X\n", regs[i]);
@@ -21,14 +24,14 @@ void dump_regs(uint16_t *regs) {
         if (i == BP)
             printf("BP: %04X\n", regs[i]);
         
-        if (i == AR)
-            printf("AR: %04X\n", regs[i]);
+        if (i == IR)
+            printf("IR: %04X\n", regs[i]);
  
     }
 }
 
-void dump_mem(uint8_t *mem) {
-    for (uint16_t pc = 0; pc < (MEM_SIZE >> 7); pc += 2) {
+void dump_mem() {
+    for (uint16_t pc = 0; pc < 64; pc += 2) {
         uint16_t insn = (mem[pc] << 8) | mem[pc + 1];
 
         if (pc % 12 == 0)
@@ -40,21 +43,16 @@ void dump_mem(uint8_t *mem) {
     printf("\n");
 }
 
-int run_cpu(uint8_t **mem_ptr, uint16_t **regs_ptr) {
+int run_cpu() {
     int cpu_stop = 0;
+    uint16_t insn = (mem[regs[PC]] << 8) | mem[regs[PC] + 1];
+    uint16_t val;
+    uint16_t op =    insn & 0xF000;
+    uint8_t  rx =   (insn & 0x0F00) >> 8;
+    uint8_t  ry =   (insn & 0x00F0) >> 4;
+    uint8_t  rz =    insn & 0x000F;
 
-    uint8_t *mem = *mem_ptr;
-    uint16_t *regs = *regs_ptr;
-
-    uint16_t pc   =  regs[PC];
-    uint16_t insn = (mem[pc] << 8) | mem[pc + 1];
-    uint16_t op  =   insn & 0xF000;
-    uint8_t  dst =  (insn & 0x0F00) >> 8;
-    uint8_t src_1 = (insn & 0x00F0) >> 4;
-    uint8_t  src_2 = insn & 0x000F;
-    uint8_t  val =   insn & 0x00FF;
-    uint16_t adr =   insn & 0x0FFF;
-
+    regs[IR] = insn;
     regs[PC] += 2;
 
     switch (op) {
@@ -62,66 +60,68 @@ int run_cpu(uint8_t **mem_ptr, uint16_t **regs_ptr) {
 
             break;
         case MOV:
-            regs[dst] = regs[src_1];
-
-            break;
-        case LDR:
-            regs[dst] = mem[regs[src_1]];
+            regs[rx] = regs[ry];
 
             break;
         case LDI:
-            regs[dst] = val;
+            val = (mem[regs[PC]] << 8) | mem[regs[PC] + 1];
+            regs[rx] = val;
+            regs[PC] += 2;
 
             break;
-        case LDA:
-            regs[AR] = adr;
+        case LDR:
+            regs[rx] = mem[regs[ry]];
 
             break;
         case STR:
-            mem[regs[dst]] = regs[src_1];
+            mem[regs[rx]] = regs[ry];
 
             break;
         case JMP:
-            regs[PC] = adr;
+            regs[PC] = regs[rx];
 
             break;
-        case JIZ:
-            if (regs[src_1] == 0)
-                regs[PC] = regs[dst];
+        case JIS:
+            if (regs[FL] & ry)
+                regs[PC] = regs[rx];
+
+            break;
+        case CMP:
+            uint32_t res = regs[rx] - regs[ry];
+
+            if (!res)
+                regs[FL] |= ZF;
+
+            if (res & 0x1000)
+                regs[FL] |= SF;
 
             break;
         case ADD:
-            if (dst >= R0 && dst <= R7)
-                regs[dst] = (regs[src_1] + regs[src_2]) & 0x00FF;
-            else
-                regs[dst] = regs[src_1] + regs[src_2];
+            regs[rx] = regs[ry] + regs[rz];
 
             break;
         case SUB:
-            if (dst >= R0 && dst <= R7)
-                regs[dst] = (regs[src_1] + (~regs[src_2] + 1)) & 0x00FF;
-            else
-                regs[dst] = regs[src_1] + (~regs[src_2] + 1);
+            regs[rx] = regs[ry] + (~regs[rz] + 1);
 
             break;
         case AND:
-            regs[dst] = regs[src_1] & regs[src_2];
+            regs[rx] = regs[ry] & regs[rz];
 
             break;
         case IOR:
-            regs[dst] = regs[src_1] | regs[src_2];
+            regs[rx] = regs[ry] | regs[rz];
 
             break;
         case XOR:
-            regs[dst] = regs[src_1] ^ regs[src_2];
+            regs[rx] = regs[ry] ^ regs[rz];
 
             break;
         case SHR:
-            regs[dst] = (regs[src_1] >> regs[src_2]) & 0x00FF;
+            regs[rx] = regs[ry] >> regs[rz];
             
             break;
         case SHL:
-            regs[dst] = (regs[src_1] << regs[src_2]) & 0x00FF;
+            regs[rx] = regs[ry] << regs[rz];
 
             break;
         case HLT:
@@ -136,21 +136,16 @@ int run_cpu(uint8_t **mem_ptr, uint16_t **regs_ptr) {
 
     printf("\nMEMORY DUMP:\n");
 
-    dump_mem(mem);
+    dump_mem();
     
     printf("\nREGISTER DUMP:\n");
 
-    dump_regs(regs);
-
-    *mem_ptr = mem;
-    *regs_ptr = regs;
-
-    usleep(125000);
+    dump_regs();
 
     return cpu_stop;
 }
 
-int load_prog(char *path, uint8_t *mem) {
+int load_prog(char *path, int nbytes) {
     FILE *fptr;
     char *code;
     long nread;
@@ -160,17 +155,17 @@ int load_prog(char *path, uint8_t *mem) {
     if (!fptr)
         return 1;
 
-    code = calloc(256, sizeof(char));
+    code = calloc(nbytes, sizeof(char));
     
     if (!code)
         return 1;
 
-    nread = fread(code, sizeof(char), 256, fptr); 
+    nread = fread(code, sizeof(char), nbytes, fptr); 
 
     if (!nread)
         return 1;
 
-    memcpy(mem, code, 256);
+    memcpy(mem, code, nbytes);
 
     free(code);
 

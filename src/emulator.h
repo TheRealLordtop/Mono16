@@ -9,12 +9,12 @@
 
 #include "hardware.h"
 
-void dump_regs(uint16_t *regs);
+void dump_regs();
 
-void dump_mem(uint8_t *mem);
+void dump_mem();
 
-int run_cpu(uint8_t **mem_ptr, uint16_t **regs_ptr);
+int run_cpu();
 
-int load_prog(char *path, uint8_t *mem);
+int load_prog(char *path, int nbytes);
 
 #endif

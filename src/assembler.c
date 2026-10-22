@@ -19,12 +19,12 @@ typedef struct {
 op_map_t op_maps[16] = {
     (op_map_t) {"NOP", NOP, 0},
     (op_map_t) {"MOV", MOV, 2},
-    (op_map_t) {"LDR", LDR, 2},
     (op_map_t) {"LDI", LDI, 2},
-    (op_map_t) {"LDA", LDA, 1},
+    (op_map_t) {"LDR", LDR, 2},
     (op_map_t) {"STR", STR, 2},
     (op_map_t) {"JMP", JMP, 1},
-    (op_map_t) {"JIZ", JIZ, 2},
+    (op_map_t) {"JIS", JIS, 2},
+    (op_map_t) {"CMP", CMP, 2},
     (op_map_t) {"ADD", ADD, 3},
     (op_map_t) {"SUB", SUB, 3},
     (op_map_t) {"AND", AND, 3},
@@ -44,39 +44,17 @@ reg_map_t reg_maps[16] = {
     (reg_map_t) {"R5", R5},
     (reg_map_t) {"R6", R6},
     (reg_map_t) {"R7", R7},
-    (reg_map_t) {"PC", PC},
-    (reg_map_t) {"\0\0", 0x0000},
-    (reg_map_t) {"SP", SP},
+    (reg_map_t) {"R8", R8},
+    (reg_map_t) {"R9", R9},
+    (reg_map_t) {"RA", RA},
     (reg_map_t) {"BP", BP},
-    (reg_map_t) {"AR", AR},
-    (reg_map_t) {"\0\0", 0x0000},
-    (reg_map_t) {"\0\0", 0x0000},
-    (reg_map_t) {"\0\0", 0x0000},
+    (reg_map_t) {"SP", SP},
+    (reg_map_t) {"PC", PC},
+    (reg_map_t) {"IR", IR},
+    (reg_map_t) {"FL", FL},
 };
 
-int parse_hex(char* num_str, uint16_t* num_ptr) {
-    uint16_t num = 0x0000;
-    int str_len = strlen(num_str);
 
-    if (num_str[str_len - 1] != 'H') 
-        return 1;
-    
-    for (int i = str_len - 2, j = 0; i >= 0; i--, j++) {
-        char c = num_str[i];
-
-        if (c >= '0' && c <= '9') {
-            num += (1 << 4 * j) * (c - '0');
-        } else if (c >= 'A' && c <= 'F') {
-            num += (1 << 4 * j) * (c - 'A' + 10);
-        } else {
-            return 1;
-        }
-    }
-    
-    *num_ptr = num;
-
-    return 0;
-}
 
 
 char** tokenize_insn(char* insn_str) {
@@ -121,6 +99,30 @@ char** tokenize_insn(char* insn_str) {
     return tokens;
 }
 
+int parse_hex(char* num_str, uint16_t* num_ptr) {
+    uint16_t num = 0x0000;
+    int str_len = strlen(num_str);
+
+    if (num_str[str_len - 1] != 'H') 
+        return 1;
+    
+    for (int i = str_len - 2, j = 0; i >= 0; i--, j++) {
+        char c = num_str[i];
+
+        if (c >= '0' && c <= '9') {
+            num += (1 << 4 * j) * (c - '0');
+        } else if (c >= 'A' && c <= 'F') {
+            num += (1 << 4 * j) * (c - 'A' + 10);
+        } else {
+            return 1;
+        }
+    }
+    
+    *num_ptr = num;
+
+    return 0;
+}
+
 int parse_reg(char *str, uint16_t *reg_ptr) {
     if (strlen(str) != 2)
         return 1;
@@ -154,13 +156,16 @@ int parse_op(char *str, uint16_t *op_ptr) {
     return 1;
 }
 
-int parse_insn(char **tokens, uint16_t *insn_ptr) {
+int parse_insn(char **tokens, uint16_t *insn_ptr, uint16_t *val_ptr, int *has_val) 
+{
     uint16_t insn = 0x0000;
-    uint16_t op = 0x0000;
-    uint16_t reg = 0x0000;
-    uint16_t hex = 0x0000;
+    uint16_t op =   0x0000;
+    uint16_t reg =  0x0000;
+    uint16_t hex =  0x0000;
     int err;
-    
+
+    *has_val = 0;
+
     err = parse_op(tokens[0], &op);
 
     if (err)
@@ -175,7 +180,7 @@ int parse_insn(char **tokens, uint16_t *insn_ptr) {
         case MOV:
         case LDR:
         case STR:
-        case JIZ:
+        case CMP:
             err = parse_reg(tokens[1], &reg);
 
             if (err)
@@ -191,6 +196,23 @@ int parse_insn(char **tokens, uint16_t *insn_ptr) {
             insn |= ((reg & 0x000F) << 4);
 
             break;
+        case JIS:
+            err = parse_reg(tokens[1], &reg);
+
+            if (err)
+                return err;
+
+            insn |= ((reg & 0x000F) << 8);
+
+            err = parse_hex(tokens[2], &hex);
+
+            if (err)
+                return err;
+
+            insn |= ((hex & 0x000F) << 4);
+
+            break;
+ 
         case LDI:
             err = parse_reg(tokens[1], &reg);
 
@@ -204,17 +226,17 @@ int parse_insn(char **tokens, uint16_t *insn_ptr) {
             if (err)
                 return err;
 
-            insn |= (hex & 0x00FF);
+            *has_val = 1;
+            *val_ptr = hex;
 
             break;
-        case LDA:
         case JMP:
-            err = parse_hex(tokens[1], &hex);
+            err = parse_reg(tokens[1], &reg);
 
             if (err)
                 return err;
 
-            insn |= (hex & 0x0FFF);
+            insn |= ((reg & 0x000F) << 8);
 
             break;
         case ADD:
@@ -257,6 +279,7 @@ int parse_insn(char **tokens, uint16_t *insn_ptr) {
     }
    
     *insn_ptr = insn;
+    *val_ptr = hex;
 
     return 0;
 }
@@ -305,13 +328,15 @@ char **load_file(char *path) {
 
 char* compile(char** insn_text) {
     int j = 0;
-    char* code = calloc(512, sizeof(char));
+    char* code = calloc(512 * 2, sizeof(char));
 
     if (!code)
         return NULL;
 
     for (int i = 0; i < 256; i++) { 
         uint16_t insn;
+        uint16_t val;
+        int has_val;
         int err;
 
         printf("INSTRUCTION %3d: '%s'\n", i, insn_text[i]);
@@ -333,18 +358,29 @@ char* compile(char** insn_text) {
         printf("\n");
 
 
-        err = parse_insn(tokens, &insn);
+        err = parse_insn(tokens, &insn, &val, &has_val);
         printf("STATUS: %d\n", err);
 
         if (err)
             return NULL;
 
-        printf("PARSED: %04X\n\n", insn);
+        printf("PARSED: %04X", insn);
 
         code[j] = (insn >> 8);
         code[j + 1] = insn & 0x00FF;
 
         j += 2;
+
+        if (has_val) {
+            code[j] = (val >> 8);
+            code[j + 1] = val & 0x00FF;
+
+            printf(" %04X", val);
+
+            j += 2;
+        }
+
+        printf("\n\n");
 
         for (int i = 0; i < 4; i++)
             free(tokens[i]);

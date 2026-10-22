@@ -1,13 +1,17 @@
 #include <stdio.h>
 
-#define BMP_ROM_SIZE 153600 // ((((16 * 16) * 4) / 8) * 1200)
+#include "display.h"
+#include "hardware.h"
 
-char bmp_rom[153600];
+char bmp_rom[BMP_ROM_SIZE];
+char fb[FB_SIZE];
 
-int main() {
-    bmp_rom
-    
-    return 0;
+void render() {
+    for (int r = 0; r < SCREEN_WIDTH; r++) {
+        for (int c = 0; c < SCREEN_HEIGHT; c++) {
+            int i = grid[r][c] & 0xFF;
+
+            // DrawRectangle(c, r, 1, 1, GetColor(keycolor_maps[i].color_32)); 
+        }
+    }
 }
-                           
-

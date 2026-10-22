@@ -1,62 +1,74 @@
 ## ISA
 
-Instruction - 16 bit wide
+Instruction - 2-4 byte wide
 
 2-byte sequence:
 
 ## __0123__
 
-- 0 - opcode
-- 1 - register 1 (destination)
-- 2 - register 2 (source)
-- 3 - register 3 (source)
+- 3 - opcode (MSB)
+- 2 - register 1 (destination)
+- 1 - register 2 (source)
+- 0 - register 3 (source) (LSB)
 
 ### Opcodes
 
-- 0x0 nop        (no operation)
-- 0x1 mov y,  x
-- 0x2 ldr y, [x] (load to register y from memory x)
-- 0x3 ldi y,  x  (load immediate x to register y)
-- 0x4 lda        (load immediate address to register ar)
-- 0x5 str [y], x (store register x contents in memory y)
-- 0x6 jmp x
-- 0x7 jiz y, x   (jump to memory y if register x is zero)
-- 0x8 add z, y, x
-- 0x9 sub z, y, x
-- 0xA and z, y, x
-- 0xB ior z, y, x (inclusive OR)
-- 0xC xor z, y, x
-- 0xD shr z, y, x
-- 0xE shl z, y, x
-- 0xF hlt (halt cpu)
+- 0x0 NOP             (no operation)
+- 0x1 MOV RX RY
+- 0x2 LDI RX VVVVH    (load immediate value VVVV to register x)
+- 0x3 LDR RX RY       (load to register x from memory pointed by register y)
+- 0x4 STR RX RY       (store register x contents in memory pointed by register y)
+- 0x5 JMP RX          (unconditional jump to memory pointed by x)
+- 0x6 JIS RX LH       (jump to memory x if flag L is set (not zero))
+- 0x7 CMP RX RY       (compare two values and update FL register)
+- 0x8 ADD RX RY RZ
+- 0x9 SUB RX RY RZ
+- 0xA AND RX RY RZ
+- 0xB IOR RX RY RZ    (inclusive OR)
+- 0xC XOR RX RY RZ
+- 0xD SHR RX RY RZ
+- 0xE SHL RX RY RZ
+- 0xF HLT             (halt cpu)
 
 ### Registers
 
-- 0x0 r0
-- 0x1 r1
-- 0x2 r2
-- 0x3 r3
-- 0x4 r4
-- 0x5 r5
-- 0x6 r6
-- 0x7 r7
-- 0x8 pc 
-- 0x9 -
-- 0xA sp 
-- 0xB bp 
-- 0xC ar
-- 0xD -
-- 0xE -
-- 0xF -
+- 0x0 R0
+- 0x1 R1
+- 0x2 R2
+- 0x3 R3
+- 0x4 R4
+- 0x5 R5
+- 0x6 R6
+- 0x7 R7
+- 0x8 R8 
+- 0x9 R9
+- 0xA RA 
+- 0xB BP (stack pointer)
+- 0xC SP (base pointer)
+- 0xD PC (program counter)
+- 0xE IR (instruction register)
+- 0xF FL (flags)
 
-### Examples
+### Flags register (4 bit)
 
-30 01 31 09 80 01 40 0C 7C 00 60 00 F0 00
+bits:
 
-- 0x0 0x3001 LDI R0 01H
-- 0x2 0x3109 LDI R1 09H
-- 0x4 0x8001 ADD R0 R0 R1
-- 0x6 0x400C LDA 00CH
-- 0x8 0x7C00 JIZ AR R0 
-- 0xA 0x6000 JMP 000H
-- 0xC 0xF000 HLT
+- 3: carry (1 - carry, 0 - not carry) (MSB)
+- 2: overflow (1 - overflow, 0 - not overflow)
+- 1: sign (1 - negative, 0 - positive)
+- 0: zero (1 - zero, 0 - not zero) (LSB)
+
+### Example
+
+2000 0001 2100 0009 2200 0000 2A00 000C 8001 7020 6A10 2A00 000C 5A00 F000
+
+- 0x0000: 0x2000 0x0001 LDI R0 0001H
+- 0x0004: 0x2100 0x0009 LDI R1 0009H
+- 0x0008: 0x2200 0x0000 LDI R2 0000H
+- 0x000C: 0x2A00 0x001C LDI RA 001CH
+- 0x0010: 0x8001        ADD R0 R0 R1
+- 0x0012: 0x7020        CMP R0 R2
+- 0x0014: 0x6A10        JIS RA 1H 
+- 0x0016: 0x2A00 0x000C LDI RA 000CH
+- 0x001A: 0x5A00        JMP RA
+- 0x001C: 0xF000        HLT
