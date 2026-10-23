@@ -5,6 +5,8 @@
 
 #include "hardware.h"
 
+#define INSN_SIZE     2
+#define LINE_SIZE    32
 #define KEYWORD_SIZE  8
 #define REG_STR_LEN   2
 #define OP_STR_LEN    3
@@ -62,53 +64,13 @@ keycode_map_t macro_maps[6] = {
     (keycode_map_t) {"_ZF", ZF},
 };
 
-char** tokenize_insn(char* insn_str) {
-    char **tokens;
-    char token[8];
-    int i = 0;
-    int j = 0;
 
-    memset(token, 0x00, 8);     
-
-    tokens = calloc(4, sizeof(char*));
-
-    if (!tokens)
-        return NULL;
-
-    for (int i = 0; i < 4; i++) {
-        char *token = calloc(8, sizeof(char));
-
-        if (!token)
-            return NULL;
-        
-        tokens[i] = token;
-    }
-
-
-    for (int k = 0; k < strlen(insn_str); k++) {
-        char c = insn_str[k];
-
-        if (c == ' ') {
-            memcpy(tokens[i++], token, strlen(token));
-            memset(token, 0x00, 8);     
-            j = 0;
-        } else if (k == strlen(insn_str) - 1) {
-            token[j++] = c; 
-            memcpy(tokens[i++], token, strlen(token));
-            memset(token, 0x00, 8);     
-        } else {
-            token[j++] = c; 
-        }
-    }
-
-    return tokens;
-}
 
 int parse_hex(char* num_str, uint16_t* num_ptr) {
     uint16_t num = 0x0000;
     int str_len = strlen(num_str);
 
-    if (str_len > 5)
+    if (str_len > 5 || str_len < 2)
         return 1;
 
     if (num_str[str_len - 1] != 'H') 
@@ -173,7 +135,7 @@ int parse_macro(char *str, uint16_t *macro_ptr) {
 int parse_keyword(char *str, uint16_t *code_ptr) {
     uint16_t code;
 
-    if (strlen(str) > KEYWORD_SIZE || strlen(str) < 2)
+    if (strlen(str) >= KEYWORD_SIZE || strlen(str) < 2)
         return 1;
 
     if (strlen(str) == OP_STR_LEN && str[0] != '_')
@@ -339,7 +301,21 @@ int parse_insn(char **tokens, uint16_t *insn_ptr, uint16_t *val_ptr, int *has_va
     return 0;
 }
 
-char **load_file(char *path) {
+int get_line_count(FILE *fptr) {
+    int count = 0;
+    int c;
+
+    while ((c = fgetc(fptr)) != EOF) {
+        if (c == '\n')
+            count++;
+    } 
+
+    rewind(fptr);
+
+    return count;
+}
+
+char** load_file(char *path, int *line_count_ptr) {
     FILE *fptr;
 
     fptr = fopen(path, "r");
@@ -347,81 +323,127 @@ char **load_file(char *path) {
     if (!fptr)
         return NULL;
 
+    char **lines;
     char c;
-    char insn_str[32];
+    char line[LINE_SIZE];
+    int line_count = 0;
     int i = 0;
     int j = 0;
 
-    char **insn_text = calloc(256, sizeof(char*));
+    line_count = get_line_count(fptr);
+    lines = calloc(line_count + 100, sizeof(char*));
 
-    if (!insn_text)
+    if (!lines)
         return NULL;
 
-    for (int i = 0; i < 256; i++) {
-        char *insn_str = calloc(32, sizeof(char));
+    for (int i = 0; i < line_count; i++) {
+        char *line = calloc(LINE_SIZE, sizeof(char));
         
-        if (!insn_str)
+        if (!line)
             return NULL;
 
-        insn_text[i] = insn_str;
+        lines[i] = line;
     }
 
     while ((c = fgetc(fptr)) != EOF) {
         if (c == '\n') {
-            memcpy(insn_text[i++], insn_str, 32);
-            memset(insn_str, 0x00, 32);    
+            memcpy(lines[i++], line, LINE_SIZE);
+            memset(line, 0x00, LINE_SIZE);    
             j = 0;
         } else {
-            insn_str[j++] = c;
+            line[j++] = c;
         }
     }
 
+    memset(line, 0x00, LINE_SIZE);
+    *line_count_ptr = line_count;
+
     fclose(fptr);
     
-    return insn_text;
+    return lines;
 }
 
-char* compile(char** insn_text) {
+char** tokenize_insn(char* line) {
+    char **tokens;
+    char token[KEYWORD_SIZE];
+    int i = 0;
     int j = 0;
-    char* code = calloc(512 * 2, sizeof(char));
+
+    if (strlen(line) >= LINE_SIZE)
+        return NULL;
+
+    memset(token, 0x00, KEYWORD_SIZE);     
+
+    tokens = calloc(4, sizeof(char*));
+
+    if (!tokens)
+        return NULL;
+
+    for (int i = 0; i < 4; i++) {
+        char *token = calloc(KEYWORD_SIZE, sizeof(char));
+
+        if (!token)
+            return NULL;
+        
+        tokens[i] = token;
+    }
+
+
+    for (int k = 0; k < strlen(line); k++) {
+        char c = line[k];
+
+        // if (k >= KEYWORD_SIZE)
+
+        if (c == ' ') {
+            memcpy(tokens[i++], token, KEYWORD_SIZE);
+            memset(token, 0x00, KEYWORD_SIZE);     
+            j = 0;
+        } else if (k == strlen(line) - 1) {
+            token[j++] = c; 
+            memcpy(tokens[i++], token, KEYWORD_SIZE);
+            memset(token, 0x00, KEYWORD_SIZE);     
+        } else {
+            token[j++] = c; 
+        }
+    }
+
+    return tokens;
+}
+
+char* assemble(char **lines, int line_count, int *code_size_ptr) {
+    int j = 0;
+    int code_size = 0;
+    char* code = NULL; 
+    char* code_goal = NULL;
+
+    code_size = line_count * 4;
+    code = calloc(code_size, sizeof(char));
 
     if (!code)
         return NULL;
 
-    for (int i = 0; i < 256; i++) { 
+    for (int i = 0; i < line_count; i++) { 
+        char **tokens;
         uint16_t insn;
         uint16_t val;
         int has_val;
         int err;
 
-        printf("INSTRUCTION %3d: '%s'\n", i, insn_text[i]);
-        printf("LENGTH: %d\n", strlen(insn_text[i]));
+        printf("LINE: %3d: '%s'\n", i, lines[i]);
 
-        if (strlen(insn_text[i]) < 2)
-            return code;
-        else if (strlen(insn_text[i]) > 15)
-            return NULL;
-
-        char **tokens = tokenize_insn(insn_text[i]);
+        tokens = tokenize_insn(lines[i]);
 
         if (!tokens)
             return NULL;
 
-        printf("PARTS: ");
-
-        for (int i = 0; i < 4; i++)
-            printf("'%s' ", tokens[i]);
-
-        printf("\n");
-
-
         err = parse_insn(tokens, &insn, &val, &has_val);
-        printf("STATUS: %d\n", err);
 
-        if (err)
+        if (err) {
+            printf("ERROR: PARSING INSTRUCTION\n");
             return NULL;
+        }
 
-        printf("PARSED: %04X", insn);
+        printf("CODE:      %04X", insn);
 
         code[j] = (insn >> 8);
         code[j + 1] = insn & 0x00FF;
@@ -445,18 +467,29 @@ char* compile(char** insn_text) {
         free(tokens);
     }
 
+    code_goal = realloc(code, j);
+
+    if (!code_goal)
+        return NULL;
+
+    *code_size_ptr = j;
+
     return code;
 }
 
-int store_file(char *code, char *path) {
+int store_file(char *code, int code_size, char *path) {
     FILE *fptr;
+    long written;
 
     fptr = fopen(path, "w");
 
     if (!fptr)
         return 1;
 
-    fwrite(code, sizeof(char), 256, fptr); 
+    written = fwrite(code, sizeof(char), code_size, fptr); 
+
+    if (written != code_size)
+        return 1;
 
     fclose(fptr);
     
@@ -464,45 +497,42 @@ int store_file(char *code, char *path) {
 }
 
 int main(int argc, char **argv) {
-    char **insn_text;
+    char **lines;
     char *code;
+    int line_count;
+    int code_size;
     int err;
 
-    if (argc < 3)
+    if (argc < 3) {
+        printf("ERROR: NOT ENOUGH ARGUMENTS\n");
         return 1;
+    }
 
-    insn_text = load_file(argv[1]);
+    lines = load_file(argv[1], &line_count);
 
-    if (!insn_text)
+    if (!lines) {
+        printf("ERROR: LOADING SOURCE CODE\n");
         return 1;
+    } 
 
-    code = compile(insn_text);
+    code = assemble(lines, line_count, &code_size);
 
-    if (!code)
+    if (!code) {
+        printf("ERROR: ASSEMBLING\n");
         return 1;
+    }
 
-    err = store_file(code, argv[2]);
+    err = store_file(code, code_size, argv[2]);
 
-    if (err)
+    if (err) {
+        printf("ERROR: WRITING BINARY INTO THE FILE\n");
         return 1;
+    }
 
-    for (int i = 0; i < 256; i++)
-        free(insn_text[i]);
+    for (int i = 0; i < line_count; i++)
+        free(lines[i]);
 
-    free(insn_text);
-
-
-    /*
-    uint16_t op;
-
-    printf("OP\nSTATUS: %d\n", parse_op("SHR", &op));
-    printf("PARSED: %04X\n", op);
-
-    uint16_t reg;
-
-    printf("REG\nSTATUS: %d\n", parse_reg("BP", &reg));
-    printf("PARSED: %04X\n", reg);
-    */
+    free(lines);
     free(code);
  
     return 0;
