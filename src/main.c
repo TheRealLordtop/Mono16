@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
 
         cpu_stop = run_cpu();
 
-        usleep(5000);
+        usleep(500000);
 
         printf("CPU_STOP: %d\n", cpu_stop);
 

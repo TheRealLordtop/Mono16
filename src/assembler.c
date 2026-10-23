@@ -54,9 +54,6 @@ reg_map_t reg_maps[16] = {
     (reg_map_t) {"FL", FL},
 };
 
-
-
-
 char** tokenize_insn(char* insn_str) {
     char **tokens;
     char token[8];

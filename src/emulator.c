@@ -31,7 +31,7 @@ void dump_regs() {
 }
 
 void dump_mem() {
-    for (uint16_t pc = 0; pc < 64; pc += 2) {
+    for (uint16_t pc = 0; pc < 128; pc += 2) {
         uint16_t insn = (mem[pc] << 8) | mem[pc + 1];
 
         if (pc % 12 == 0)
@@ -73,7 +73,12 @@ int run_cpu() {
 
             break;
         case LDR:
-            regs[rx] = mem[regs[ry]];
+            if (rz & 0x0001) {
+                regs[rx] = mem[regs[ry]];
+                regs[rx] = mem[regs[ry] + 1] << 8;
+            } else {
+                regs[rx] = mem[regs[ry]];
+            }
 
             break;
         case STR:
