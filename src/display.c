@@ -1,16 +1,21 @@
 #include <stdio.h>
 
+#include "emulator.h"
 #include "display.h"
+#include "raylib.h"
 #include "hardware.h"
 
-char bmp_rom[BMP_ROM_SIZE];
-char fb[FB_SIZE];
+char* convert_tile(char *raw, int *x_ptr, int *y_ptr) {
+     
+}
 
-void render() {
+void display() 
+{
+    DrawRectangle(0, 0, 100, 100, GetColor(0xFF0000FF)); 
+    /*
     for (int r = 0; r < SCREEN_WIDTH; r++) {
         for (int c = 0; c < SCREEN_HEIGHT; c++) {
-
-            // DrawRectangle(c, r, 1, 1, GetColor(keycolor_maps[i].color_32)); 
+            DrawRectangle(c, r, 100, 100, GetColor(0xFF0000FF)); 
         }
-    }
+    }*/
 }

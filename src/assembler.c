@@ -64,7 +64,8 @@ keycode_map_t macro_maps[6] = {
     (keycode_map_t) {"_ZF", ZF},
 };
 
-
+keycode_map_t var_maps[256];
+int var_i = 0;
 
 int parse_hex(char* num_str, uint16_t* num_ptr) {
     uint16_t num = 0x0000;
@@ -132,6 +133,25 @@ int parse_macro(char *str, uint16_t *macro_ptr) {
     return 1;
 }
 
+int resolve_var(char *str, uint16_t* val_ptr) {
+    if (str[0] != '_' || str[1] != '_')
+        return 1;
+
+    str += 2;
+
+    for (int i = 0; i < 64; i++) {
+        char *var_str = var_maps[i].keyword;
+
+        if (strlen(str) == strlen(var_str) && !strcmp(str, var_str)) {
+            *val_ptr = var_maps[i].code;
+
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 int parse_keyword(char *str, uint16_t *code_ptr) {
     uint16_t code;
 
@@ -144,7 +164,7 @@ int parse_keyword(char *str, uint16_t *code_ptr) {
     if (strlen(str) == REG_STR_LEN && str[0] != '_')
         return parse_reg(str, code_ptr);
     
-    if (str[0] == '_')
+    if (str[0] == '_' && str[1] != '_')
         return parse_macro(str, code_ptr);
 
     return 1;
@@ -238,6 +258,15 @@ int parse_insn(char **tokens, uint16_t *insn_ptr, uint16_t *val_ptr, int *has_va
 
             insn |= ((reg & 0x000F) << 8);
 
+            err = resolve_var(tokens[2], &hex);
+
+            if (!err) {
+                *has_val = 1;
+                *val_ptr = hex;
+
+                break;
+            }
+                
             err = parse_hex(tokens[2], &hex);
 
             if (err)
@@ -265,8 +294,6 @@ int parse_insn(char **tokens, uint16_t *insn_ptr, uint16_t *val_ptr, int *has_va
         case SHL:
             err = parse_keyword(tokens[1], &reg);
 
-            // printf("INSN PARSING REG1 \"%s\" STATUS: %d\n", tokens[1], err);
-
             if (err)
                 return err;
 
@@ -274,16 +301,12 @@ int parse_insn(char **tokens, uint16_t *insn_ptr, uint16_t *val_ptr, int *has_va
 
             err = parse_keyword(tokens[2], &reg);
 
-            // printf("INSN PARSING REG2 \"%s\" STATUS: %d\n", tokens[2], err);
-
             if (err)
                 return err;
 
             insn |= ((reg & 0x000F) << 4);
             
             err = parse_keyword(tokens[3], &reg);
-
-            // printf("INSN PARSING REG3 \"%s\" STATUS: %d\n", tokens[3], err);
 
             if (err)
                 return err;
@@ -363,7 +386,7 @@ char** load_file(char *path, int *line_count_ptr) {
     return lines;
 }
 
-char** tokenize_insn(char* line) {
+char** tokenize_line(char* line) {
     char **tokens;
     char token[KEYWORD_SIZE];
     int i = 0;
@@ -410,6 +433,75 @@ char** tokenize_insn(char* line) {
     return tokens;
 }
 
+int set_var(char *str, uint16_t val) 
+{
+    if (strlen(str) < 4 || str[0] != '_' || str[1] != '_' || str[strlen(str) - 1] != ':')
+        return 1;
+
+    str[strlen(str) - 1] = '\0';
+    str += 2;
+
+    memcpy(var_maps[var_i].keyword, str, strlen(str));
+    var_maps[var_i].code = val; 
+
+    if (var_i < 63)
+        var_i++;
+    else 
+        return 1;
+
+    printf("VARIABLE '%s' IS SET TO '%04X'\n\n", str, val);
+
+    return 0;
+}
+
+int preprocess(char **lines, int line_count) 
+{
+    int err = 0;
+    int var_i = 0;
+    uint16_t addr = 0;
+
+    for (int i = 0; i < line_count; i++) {
+        uint16_t op;
+        char *line = lines[i];
+        char **tokens;
+
+        if (line[0] == ';' || line[0] == '\0')
+            continue;
+
+        tokens = tokenize_line(line);
+
+        if (!tokens)
+            return 1;
+
+        err = parse_op(tokens[0], &op);
+
+        if (!err && op == LDI) {
+            addr += 4;
+            continue;
+        } else if (!err) {
+            addr += 2;
+            continue;
+        }
+
+        err = set_var(tokens[0], addr);
+
+        if (err)
+            return 1;
+
+        line[0] = ';';
+
+        //for (int i = 1; i < LINE_SIZE - 2; i++)
+        //    line[i] = ' ';
+
+        for (int i = 0; i < 4; i++)
+            free(tokens[i]);
+
+        free(tokens);
+    }
+
+    return 0;
+}
+
 char* assemble(char **lines, int line_count, int *code_size_ptr) {
     int j = 0;
     int code_size = 0;
@@ -431,10 +523,15 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
 
         printf("LINE: %3d: '%s'\n", i, lines[i]);
 
-        tokens = tokenize_insn(lines[i]);
+        if (lines[i][0] == ';' || lines[i][0] == '\0')
+            continue;
 
-        if (!tokens)
+        tokens = tokenize_line(lines[i]);
+
+        if (!tokens) {
+            printf("ERROR: TOKENIZING LINE");
             return NULL;
+        }
 
         err = parse_insn(tokens, &insn, &val, &has_val);
 
@@ -513,7 +610,14 @@ int main(int argc, char **argv) {
     if (!lines) {
         printf("ERROR: LOADING SOURCE CODE\n");
         return 1;
-    } 
+    }
+
+    err = preprocess(lines, line_count);
+
+    if (err) {
+        printf("ERROR: PREPROCESSING\n");
+        return 1;
+    }
 
     code = assemble(lines, line_count, &code_size);
 

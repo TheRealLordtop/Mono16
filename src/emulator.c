@@ -7,7 +7,7 @@
 #include "emulator.h"
 #include "hardware.h"
 
-uint8_t mem[MEM_SIZE];
+uint8_t mem[MEM_SIZE] = {0};
 uint16_t regs[16];
 
 void dump_regs() {
@@ -41,6 +41,39 @@ void dump_mem() {
     }
 
     printf("\n");
+}
+
+int load_to_mem(uint8_t *mem, char *path, int offset, int nbytes) {
+    FILE *fptr;
+    char *data;
+    long nread;
+
+    fptr = fopen(path, "r");
+
+    if (!fptr) {
+        printf("CAN'T OPEN FILE\n");
+        return 1;
+    }
+
+    data = calloc(nbytes, sizeof(char));
+    
+    if (!data)
+        return 1;
+
+    nread = fread(data, sizeof(char), nbytes, fptr); 
+
+    if (nread != nbytes) {
+        printf("NOT ENOUGH BYTES\n");
+        return 1;
+    }
+
+    memcpy(mem + offset, data, nbytes);
+
+    free(data);
+
+    fclose(fptr);
+    
+    return 0;
 }
 
 int run_cpu() {

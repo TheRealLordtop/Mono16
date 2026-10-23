@@ -9,9 +9,13 @@
 
 #include "hardware.h"
 
+extern uint8_t mem[MEM_SIZE];
+
 void dump_regs();
 
 void dump_mem();
+
+int load_to_mem(uint8_t *mem, char *path, int offset, int nbytes);
 
 int run_cpu();
 

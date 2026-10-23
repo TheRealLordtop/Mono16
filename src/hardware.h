@@ -47,7 +47,8 @@
 
 // Display
 
-#define BMP_ROM_SIZE 128 // (((16 * 16) * 4) / 8)
+#define BMP_ROM_OFFSET 0xE000
+#define BMP_ROM_SIZE 0x2000
 #define FB_SIZE 1200 
 
 
