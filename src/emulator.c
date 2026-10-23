@@ -73,15 +73,27 @@ int run_cpu() {
 
             break;
         case LDR:
-            if (rz & 0x0001) {
-                regs[rx] = mem[regs[ry]];
-                regs[rx] = mem[regs[ry] + 1] << 8;
+            if (rz == WORD) {
+                regs[rx]  = mem[regs[ry]];
+                regs[rx] |= (mem[regs[ry] + 1] << 8);
+            } else if (rz == BYTE) {
+                regs[rx]  = mem[regs[ry]];
             } else {
-                regs[rx] = mem[regs[ry]];
+                cpu_stop = 1;
             }
 
             break;
         case STR:
+            if (rz == WORD) {
+                mem[regs[rx]] = regs[ry];
+                mem[regs[rx] + 1] = (regs[ry] >> 8);
+            } else if (rz == BYTE) {
+                regs[rx] = mem[regs[ry]];
+            } else {
+                cpu_stop = 1;
+            }
+
+
             mem[regs[rx]] = regs[ry];
 
             break;
@@ -90,7 +102,7 @@ int run_cpu() {
 
             break;
         case JIS:
-            if (regs[FL] & ry)
+            if (regs[FL] & rz)
                 regs[PC] = regs[rx];
 
             break;

@@ -37,6 +37,9 @@
 #define IR 0xE
 #define FL 0xF
 
+#define BYTE 0x0001
+#define WORD 0x0002
+
 #define CF 0x8
 #define OF 0x4
 #define SF 0x2

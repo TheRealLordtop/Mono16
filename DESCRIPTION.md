@@ -30,6 +30,26 @@ Instruction - 2-4 byte wide
 - 0xE SHL RX RY RZ
 - 0xF HLT             (halt cpu)
 
+### Encoding
+
+- NOP O000
+- MOV ORR0
+- LDI OR00 VVVV
+- LDR ORRM
+- STR ORRM
+- JMP OR00
+- JIS OR0M
+- CMP ORR0
+- ADD ORRR
+- SUB ORRR
+- AND ORRR
+- IOR ORRR
+- XOR ORRR
+- SHR ORRR
+- SHL ORRR
+- HLT O000
+- 
+
 ### Registers
 
 - 0x0 R0
