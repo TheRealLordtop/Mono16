@@ -3,47 +3,54 @@
 
 #define MEM_SIZE (1 << 16)
 
-#define NOP 0x0000
-#define MOV 0x1000
-#define LDI 0x2000
-#define LDR 0x3000
-#define STR 0x4000
-#define JMP 0x5000
-#define JIS 0x6000
-#define CMP 0x7000
-#define ADD 0x8000
-#define SUB 0x9000
-#define AND 0xA000
-#define IOR 0xB000
-#define XOR 0xC000
-#define SHR 0xD000
-#define SHL 0xE000
-#define HLT 0xF000
+// Opcodes
 
-#define R0 0x0
-#define R1 0x1
-#define R2 0x2
-#define R3 0x3
-#define R4 0x4
-#define R5 0x5
-#define R6 0x6
-#define R7 0x7
-#define R8 0x8
-#define R9 0x9
-#define RA 0xA
-#define BP 0xB
-#define SP 0xC
-#define PC 0xD
-#define IR 0xE
-#define FL 0xF
+#define OP_NOP 0x0000
+#define OP_MOV 0x1000
+#define OP_LDI 0x2000
+#define OP_LDR 0x3000
+#define OP_STR 0x4000
+#define OP_ADD 0x5000
+#define OP_SUB 0x6000
+#define OP_MUL 0x7000
+#define OP_DIV 0x8000
+#define OP_IOR 0x9000
+#define OP_AND 0xA000
+#define OP_XOR 0xB000
+#define OP_SHR 0xC000
+#define OP_SHL 0xD000
+#define OP_ERR 0xE000
+#define OP_HLT 0xF000
 
-#define BYTE 0x0001
-#define WORD 0x0002
+// Registers
 
-#define CF 0x8
-#define OF 0x4
-#define SF 0x2
-#define ZF 0x1
+#define REG_R0 0x0
+#define REG_R1 0x1
+#define REG_R2 0x2
+#define REG_R3 0x3
+#define REG_R4 0x4
+#define REG_R5 0x5
+#define REG_R6 0x6
+#define REG_R7 0x7
+#define REG_R8 0x8
+#define REG_R9 0x9
+#define REG_RA 0xA
+#define REG_BP 0xB
+#define REG_SP 0xC
+#define REG_PC 0xD
+#define REG_IR 0xE
+#define REG_FL 0xF
+
+// Flags
+
+#define FL_COND   0b10000000
+#define FL_IF_SET 0b01000000
+#define FL_UPDATE 0b00100000   
+#define FL_WORD   0b00010000  
+#define FL_CF     0b00001000
+#define FL_OF     0b00000100
+#define FL_SF     0b00000010
+#define FL_ZF     0b00000001
 
 // Display
 

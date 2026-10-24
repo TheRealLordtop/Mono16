@@ -12,21 +12,23 @@ uint16_t regs[16];
 
 void dump_regs() {
     for (int i = 0; i < 16; i++) {
-        if (i >= R0 && i <= RA)
+        if (i >= REG_R0 && i <= REG_RA)
             printf("R%01X: %04X\n", i, regs[i]);
 
-        if (i == PC)
+        if (i == REG_PC)
             printf("PC: %04X\n", regs[i]);
 
-        if (i == SP)
+        if (i == REG_SP)
             printf("SP: %04X\n", regs[i]);
 
-        if (i == BP)
+        if (i == REG_BP)
             printf("BP: %04X\n", regs[i]);
         
-        if (i == IR)
+        if (i == REG_IR)
             printf("IR: %04X\n", regs[i]);
- 
+
+        if (i == REG_FL)
+            printf("FL: %04X\n", regs[i]);
     }
 }
 
@@ -76,109 +78,201 @@ int load_to_mem(uint8_t *mem, char *path, int offset, int nbytes) {
     return 0;
 }
 
-int run_cpu() {
+int exec_on_flags(uint8_t fl) 
+{
+    uint8_t reg_fl = regs[REG_FL]; 
+
+    printf("FLAGS: %04X %04X\n", reg_fl, fl);
+
+    if (!(fl & FL_COND))
+        return 1;
+    else if ((fl & FL_COND) && (fl & FL_IF_SET)) {
+        if ((fl & FL_CF) && (reg_fl & FL_CF))
+            return 1;
+        else if ((fl & FL_OF) && (reg_fl & FL_OF))
+            return 1;
+        else if ((fl & FL_SF) && (reg_fl & FL_SF))
+            return 1;
+        else if ((fl & FL_ZF) && (reg_fl & FL_ZF))
+            return 1;
+        else
+            return 0;
+
+    } else if ((fl & FL_COND) && !(fl & FL_IF_SET)) {
+        if (!(fl & FL_CF) && !(reg_fl & FL_CF))
+            return 1;
+        else if (!(fl & FL_OF) && !(reg_fl & FL_OF))
+            return 1;
+        else if (!(fl & FL_SF) && !(reg_fl & FL_SF))
+            return 1;
+        else if (!(fl & FL_ZF) && !(reg_fl & FL_ZF))
+            return 1;
+        else 
+            return 0;
+    }
+
+    printf("GOT YOU\n", reg_fl, fl);
+
+    return 1;
+}
+
+void update_flags(uint32_t res, uint16_t op1, uint16_t op2) 
+{
+    printf("FLAGS UPDATED\n");
+
+    if (res >= 0x10000)
+        regs[REG_FL] |= FL_CF;
+
+    if (res >= 0x8000 && (op1 < 0x8000 || op2 < 0x8000))
+        regs[REG_FL] |= FL_OF;
+
+    if (res & 0x8000)
+        regs[REG_FL] |= FL_SF;
+
+    if (res == 0x0000)
+        regs[REG_FL] |= FL_ZF;
+}
+
+int run_cpu() 
+{
     int cpu_stop = 0;
-    uint16_t insn = (mem[regs[PC]] << 8) | mem[regs[PC] + 1];
-    uint16_t val;
-    uint16_t op =    insn & 0xF000;
-    uint8_t  rx =   (insn & 0x0F00) >> 8;
-    uint8_t  ry =   (insn & 0x00F0) >> 4;
-    uint8_t  rz =    insn & 0x000F;
+    uint32_t insn = 0x00000000;
+    uint16_t msw, lsw, op;
+    uint8_t  rx, ry, rz, fl;
 
-    regs[IR] = insn;
+    insn |= (mem[regs[REG_PC] + 0] << 24);
+    insn |= (mem[regs[REG_PC] + 1] << 16);
+    insn |= (mem[regs[REG_PC] + 2] <<  8);
+    insn |=  mem[regs[REG_PC] + 3];
+
+    msw = ((insn & 0xFFFF0000) >> 16);
+    lsw =  (insn & 0x0000FFFF);
+    op =    msw & 0xF000;
+    rx =   (msw & 0x0F00) >> 8;
+    ry =   (msw & 0x00F0) >> 4;
+    rz =    msw & 0x000F;
+    fl =    lsw & 0x00FF;
+
+    regs[REG_IR] = (insn >> 16);
         
-    printf("INSTRUCTION: %04X\n", insn);
+    printf("INSTRUCTION: %08X\n", insn);
 
-    regs[PC] += 2;
+    regs[REG_PC] += 4;
 
     switch (op) {
-        case NOP:
+        case OP_NOP:
 
             break;
-        case MOV:
-            regs[rx] = regs[ry];
+        case OP_MOV:
+            if (exec_on_flags(fl))
+                regs[rx] = regs[ry];
 
             break;
-        case LDI:
-            val = (mem[regs[PC]] << 8) | mem[regs[PC] + 1];
-            regs[rx] = val;
-            regs[PC] += 2;
+        case OP_LDI:
+            fl = (ry << 4) | rz;
+
+            if (exec_on_flags(fl))
+                regs[rx] = lsw;
 
             break;
-        case LDR:
-            if (rz == WORD) {
-                regs[rx]  = mem[regs[ry]];
+        case OP_LDR:
+
+            if (exec_on_flags(fl)) {
+                regs[rx] |=  mem[regs[ry] + 0];
                 regs[rx] |= (mem[regs[ry] + 1] << 8);
-            } else if (rz == BYTE) {
-                regs[rx]  = mem[regs[ry]];
-            } else {
-                cpu_stop = 1;
             }
 
             break;
-        case STR:
-            if (rz == WORD) {
-                mem[regs[rx]] = regs[ry];
+        case OP_STR:
+            if (exec_on_flags(fl)) {
+                mem[regs[rx] + 0] = regs[ry];
                 mem[regs[rx] + 1] = (regs[ry] >> 8);
-            } else if (rz == BYTE) {
-                regs[rx] = mem[regs[ry]];
-            } else {
-                cpu_stop = 1;
             }
 
+            break;
+        case OP_ADD:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] + regs[rz];
 
-            mem[regs[rx]] = regs[ry];
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] + regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case JMP:
-            regs[PC] = regs[rx];
+        case OP_SUB:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] - regs[rz];
+
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] - regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case JIS:
-            if (regs[FL] & rz)
-                regs[PC] = regs[rx];
+        case OP_MUL:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] * regs[rz];
+
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] * regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case CMP:
-            uint32_t res = regs[rx] - regs[ry];
+        case OP_DIV:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] / regs[rz];
 
-            if (!res)
-                regs[FL] |= ZF;
-
-            if (res & 0x1000)
-                regs[FL] |= SF;
-
-            break;
-        case ADD:
-            regs[rx] = regs[ry] + regs[rz];
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] / regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case SUB:
-            regs[rx] = regs[ry] + (~regs[rz] + 1);
+        case OP_IOR:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] | regs[rz];
+
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] | regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case AND:
-            regs[rx] = regs[ry] & regs[rz];
+        case OP_AND:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] & regs[rz];
+
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] & regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case IOR:
-            regs[rx] = regs[ry] | regs[rz];
+        case OP_XOR:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] ^ regs[rz];
+
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] ^ regs[rz], regs[ry], regs[rz]);    
+            }
 
             break;
-        case XOR:
-            regs[rx] = regs[ry] ^ regs[rz];
+        case OP_SHR:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] >> regs[rz];
 
-            break;
-        case SHR:
-            regs[rx] = regs[ry] >> regs[rz];
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] >> regs[rz], regs[ry], regs[rz]);    
+            }
             
             break;
-        case SHL:
-            regs[rx] = regs[ry] << regs[rz];
+        case OP_SHL:
+            if (exec_on_flags(fl)) {
+                regs[rx] = regs[ry] << regs[rz];
 
+                if (fl & FL_UPDATE)
+                    update_flags((uint32_t) regs[ry] << regs[rz], regs[ry], regs[rz]);    
+            }
             break;
-        case HLT:
-            cpu_stop = 1;
+        case OP_HLT:
+            if (exec_on_flags(fl))
+                cpu_stop = 1;
 
             break;
         default:

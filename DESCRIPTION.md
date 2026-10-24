@@ -1,54 +1,25 @@
 ## ISA
 
-Instruction - 2-4 byte wide
-
-2-byte sequence:
-
-## __0123__
-
-- 3 - opcode (MSB)
-- 2 - register 1 (destination)
-- 1 - register 2 (source)
-- 0 - register 3 (source) (LSB)
+Instruction - 4 byte wide
 
 ### Opcodes
 
 - 0x0 NOP             (no operation)
-- 0x1 MOV RX RY
+- 0x1 MOV RX RY       (move register y into register x)
 - 0x2 LDI RX VVVVH    (load immediate value VVVV to register x)
 - 0x3 LDR RX RY       (load to register x from memory pointed by register y)
 - 0x4 STR RX RY       (store register x contents in memory pointed by register y)
-- 0x5 JMP RX          (unconditional jump to memory pointed by x)
-- 0x6 JIS RX LH       (jump to memory x if flag L is set (not zero))
-- 0x7 CMP RX RY       (compare two values and update FL register)
-- 0x8 ADD RX RY RZ
-- 0x9 SUB RX RY RZ
+- 0x5 ADD RX RY RZ
+- 0x6 SUB RX RY RZ
+- 0x7 MUL RX RY RZ
+- 0x8 DIV RX RY RZ
+- 0x9 IOR RX RY RZ    (inclusive OR)
 - 0xA AND RX RY RZ
-- 0xB IOR RX RY RZ    (inclusive OR)
-- 0xC XOR RX RY RZ
-- 0xD SHR RX RY RZ
-- 0xE SHL RX RY RZ
+- 0xB XOR RX RY RZ
+- 0xC SHR RX RY RZ
+- 0xD SHL RX RY RZ
+- 0xE ERR             (invalid instruction that halts the cpu immediatly) 
 - 0xF HLT             (halt cpu)
-
-### Encoding
-
-- NOP O000
-- MOV ORR0
-- LDI OR00 VVVV
-- LDR ORRM
-- STR ORRM
-- JMP OR00
-- JIS OR0M
-- CMP ORR0
-- ADD ORRR
-- SUB ORRR
-- AND ORRR
-- IOR ORRR
-- XOR ORRR
-- SHR ORRR
-- SHL ORRR
-- HLT O000
-- 
 
 ### Registers
 
@@ -69,26 +40,127 @@ Instruction - 2-4 byte wide
 - 0xE IR (instruction register)
 - 0xF FL (flags)
 
-### Flags register (4 bit)
+### Instruction representation
 
-bits:
+#### Special instructions (NOP, HLT)
 
-- 3: carry (1 - carry, 0 - not carry) (MSB)
-- 2: overflow (1 - overflow, 0 - not overflow)
-- 1: sign (1 - negative, 0 - positive)
-- 0: zero (1 - zero, 0 - not zero) (LSB)
+4 bit sequences (0x0 - 0xF):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+ONNN NNFF
+```
+
+- 7: opcode
+- 6: not set
+- 5: not set
+- 4: not set
+- 3: not set
+- 2: not set
+- 1: conditional flags
+- 0: conditional flags
+
+#### Load immediate instruction (LDI)
+
+4 bit sequences (0x0 - 0xF):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OXCF VVVV
+```
+
+- 7: opcode
+- 6: destination register X
+- 5: conditional flags
+- 4: conditional flags
+- 3: value V
+- 2: value V
+- 1: value V
+- 0: value V
+
+#### Transport instructions (MOV, LDR, STR)
+
+4 bit sequences (0x0 - 0xF):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OXYN NNFF
+```
+
+- 7: opcode
+- 6: destination register X
+- 5: source register Y
+- 4: not set
+- 3: not set
+- 2: not set
+- 1: conditional flags
+- 0: conditional flags
+
+#### Arithmetic instructions (ADD, SUB AND, IOR, XOR, SHR, SHL)
+
+4 bit sequences (0x0 - 0xF):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OXYZ NNFF
+```
+
+- 7: opcode
+- 6: destination register X
+- 5: source register Y
+- 4: source register Z
+- 3: not set
+- 2: not set
+- 1: conditional flags
+- 0: conditional flags
+
+### Conditional flags
+
+1 bit sequences (0b0 or 0b1):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+CIUN COSZ
+```
+
+- 7: 0 - execute regardless, 1 - execute based on the flag
+- 6: 0 - execute if flag not is set, 1 - execute if flag is set
+- 5: 0 - do not update FL register, 1 - update FL register
+- 4: 0 - operate on WORD (default), 1 - operate on BYTE (used by LDR and STR)
+- 3: 0 - carry flag CF is not set, 1 - is set
+- 2: 0 - overflow flag OF is not set, 1 - is set
+- 1: 0 - sign flag SF is not set, 1 - is set
+- 0: 0 - zero flag ZF is not set, 1 - is set
+
+#### Conditionals example
+
+LDI PC __LOOP >F ?ZF - update flags and jump to __LOOP if zero flag is set
+LDI PC __LOOP ?NZ - don't update flags and jump to __LOOP if zero flag is not set
+LDI PC __LOOP - don't update flags and jump to __LOOP regardless
 
 ### Example
 
-2000 0001 2100 0009 2200 0000 2A00 000C 8001 7020 6A10 2A00 000C 5A00 F000
+#### Machine code:
 
-- 0x0000: 0x2000 0x0001 LDI R0 0001H
-- 0x0004: 0x2100 0x0009 LDI R1 0009H
-- 0x0008: 0x2200 0x0000 LDI R2 0000H
-- 0x000C: 0x2A00 0x001C LDI RA 001CH
-- 0x0010: 0x8001        ADD R0 R0 R1
-- 0x0012: 0x7020        CMP R0 R2
-- 0x0014: 0x6A10        JIS RA 1H 
-- 0x0016: 0x2A00 0x000C LDI RA 000CH
-- 0x001A: 0x5A00        JMP RA
-- 0x001C: 0xF000        HLT
+2000 0001
+2100 0001
+2200 0010
+5001 0000
+6302 0020
+F000 00C1
+2D00 000C
+
+#### Assembly
+
+- 0x0000: 0x2000 0x0001 - LDI R0 0001H
+- 0x0004: 0x2100 0x0001 - LDI R1 0001H
+- 0x0008: 0x2200 0x0010 - LDI R2 0010H
+- 0x000C: 0x5001 0x0000 - ADD R0 R0 R1
+- 0x0010: 0x6320 0x0020 - SUB R3 R2 R0 >FL
+- 0x0014: 0xF000 0x00C1 - HLT ?ZF
+- 0x0018: 0x2D00 0x000C - LDI PC 000CH
