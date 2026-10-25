@@ -44,9 +44,9 @@
 // Flags
 
 #define FL_COND   0b10000000
-#define FL_IF_SET 0b01000000
+#define FL_IS_SET 0b01000000
 #define FL_UPDATE 0b00100000   
-#define FL_WORD   0b00010000  
+#define FL_BYTE   0b00010000  
 #define FL_CF     0b00001000
 #define FL_OF     0b00000100
 #define FL_SF     0b00000010

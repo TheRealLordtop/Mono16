@@ -15,10 +15,10 @@ int main(int argc, char **argv) {
     }
 
     printf("LOADING PROGRAM INTO MEMORY...\n");
-    err = load_to_mem(mem, argv[1], 0x0000, 0x0022);
-
+    err = load_to_mem(mem, argv[1], 0x0000);
+    /*
     memset(mem, 0x00, MEM_SIZE);
-
+    
     mem[0x00] = 0x20;
     mem[0x01] = 0x00;
     mem[0x02] = 0x00;
@@ -53,6 +53,7 @@ int main(int argc, char **argv) {
     mem[0x19] = 0x00;
     mem[0x1A] = 0x00;
     mem[0x1B] = 0x0C;
+    */
 
     if (err) {
         printf("ERROR: LOADING INTO MEMORY FAILED...\n");
@@ -60,7 +61,7 @@ int main(int argc, char **argv) {
     }
 
     printf("LOADING BITMAP ROM INTO MEMORY...\n");
-    err = load_to_mem(mem, "bitmap.rom", BMP_ROM_OFFSET, BMP_ROM_SIZE);
+    err = load_to_mem(mem, "bitmap.rom", BMP_ROM_OFFSET);
 
     if (err) {
         printf("ERROR: LOADING INTO MEMORY FAILED...\n");
@@ -81,9 +82,9 @@ int main(int argc, char **argv) {
         if (cpu_stop)
             return 0;
 
-        display();
+        // display();
 
-        usleep(200000);
+        // usleep(100000);
 
         ClearBackground(BLACK);
 

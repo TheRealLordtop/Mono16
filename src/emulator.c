@@ -8,7 +8,7 @@
 #include "hardware.h"
 
 uint8_t mem[MEM_SIZE] = {0};
-uint16_t regs[16];
+uint16_t regs[16] = {0};
 
 void dump_regs() {
     for (int i = 0; i < 16; i++) {
@@ -33,22 +33,23 @@ void dump_regs() {
 }
 
 void dump_mem() {
-    for (uint16_t pc = 0; pc < 128; pc += 2) {
+    for (uint16_t pc = 0; pc < 257; pc += 2) {
         uint16_t insn = (mem[pc] << 8) | mem[pc + 1];
 
-        if (pc % 12 == 0)
+        if (pc % 24 == 0)
             printf("\n");
 
-        printf("%03X: %04X | ", pc, insn);
+        printf("%04X: %04X | ", pc, insn);
     }
 
     printf("\n");
 }
 
-int load_to_mem(uint8_t *mem, char *path, int offset, int nbytes) {
+int load_to_mem(uint8_t *mem, char *path, int offset) {
     FILE *fptr;
     char *data;
     long nread;
+    long prog_size;
 
     fptr = fopen(path, "r");
 
@@ -57,19 +58,29 @@ int load_to_mem(uint8_t *mem, char *path, int offset, int nbytes) {
         return 1;
     }
 
-    data = calloc(nbytes, sizeof(char));
+    fseek(fptr, 0L, SEEK_END);
+    prog_size = ftell(fptr);
+
+    if (prog_size > MEM_SIZE) {
+        printf("PROGRAM SIZE EXCEEDS MEMORY SIZE");
+        return 1;
+    }
+
+    rewind(fptr);
+
+    data = calloc(prog_size, sizeof(char));
     
     if (!data)
         return 1;
 
-    nread = fread(data, sizeof(char), nbytes, fptr); 
+    nread = fread(data, sizeof(char), prog_size, fptr); 
 
-    if (nread != nbytes) {
-        printf("NOT ENOUGH BYTES\n");
+    if (nread != prog_size) {
+        printf("FAILURE READING FILE: NOT ENOUGH BYTES\n");
         return 1;
     }
 
-    memcpy(mem + offset, data, nbytes);
+    memcpy(mem + offset, data, prog_size);
 
     free(data);
 
@@ -82,11 +93,9 @@ int exec_on_flags(uint8_t fl)
 {
     uint8_t reg_fl = regs[REG_FL]; 
 
-    printf("FLAGS: %04X %04X\n", reg_fl, fl);
-
     if (!(fl & FL_COND))
         return 1;
-    else if ((fl & FL_COND) && (fl & FL_IF_SET)) {
+    else if ((fl & FL_COND) && (fl & FL_IS_SET)) {
         if ((fl & FL_CF) && (reg_fl & FL_CF))
             return 1;
         else if ((fl & FL_OF) && (reg_fl & FL_OF))
@@ -98,7 +107,7 @@ int exec_on_flags(uint8_t fl)
         else
             return 0;
 
-    } else if ((fl & FL_COND) && !(fl & FL_IF_SET)) {
+    } else if ((fl & FL_COND) && !(fl & FL_IS_SET)) {
         if (!(fl & FL_CF) && !(reg_fl & FL_CF))
             return 1;
         else if (!(fl & FL_OF) && !(reg_fl & FL_OF))
@@ -110,8 +119,6 @@ int exec_on_flags(uint8_t fl)
         else 
             return 0;
     }
-
-    printf("GOT YOU\n", reg_fl, fl);
 
     return 1;
 }
@@ -154,9 +161,6 @@ int run_cpu()
     fl =    lsw & 0x00FF;
 
     regs[REG_IR] = (insn >> 16);
-        
-    printf("INSTRUCTION: %08X\n", insn);
-
     regs[REG_PC] += 4;
 
     switch (op) {
@@ -176,17 +180,20 @@ int run_cpu()
 
             break;
         case OP_LDR:
-
             if (exec_on_flags(fl)) {
-                regs[rx] |=  mem[regs[ry] + 0];
-                regs[rx] |= (mem[regs[ry] + 1] << 8);
+                if (!(fl & FL_BYTE))
+                    regs[rx] |= (mem[regs[ry] + 1] << 8);
+
+                regs[rx] |=  mem[regs[ry]];
             }
 
             break;
         case OP_STR:
             if (exec_on_flags(fl)) {
-                mem[regs[rx] + 0] = regs[ry];
-                mem[regs[rx] + 1] = (regs[ry] >> 8);
+                if (!(fl & FL_BYTE))
+                    mem[regs[rx] + 1] = (regs[ry] >> 8);
+
+                mem[regs[rx]] = regs[ry];
             }
 
             break;
@@ -218,6 +225,9 @@ int run_cpu()
 
             break;
         case OP_DIV:
+            if (!regs[rz])
+                return 2;
+
             if (exec_on_flags(fl)) {
                 regs[rx] = regs[ry] / regs[rz];
 
@@ -270,13 +280,18 @@ int run_cpu()
                     update_flags((uint32_t) regs[ry] << regs[rz], regs[ry], regs[rz]);    
             }
             break;
+        case OP_ERR:
+            if (exec_on_flags(fl))
+                cpu_stop = 2;
+
+            break;
         case OP_HLT:
             if (exec_on_flags(fl))
                 cpu_stop = 1;
 
             break;
         default:
-            cpu_stop = 1;
+            cpu_stop = 2;
 
             break;
     }
@@ -288,6 +303,8 @@ int run_cpu()
     printf("\nREGISTER DUMP:\n");
 
     dump_regs();
+
+    printf("INSTRUCTION: %08X\n", insn);
 
     return cpu_stop;
 }

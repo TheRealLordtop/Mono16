@@ -5,12 +5,15 @@
 
 #include "hardware.h"
 
-#define INSN_SIZE     2
-#define LINE_SIZE    32
-#define KEYWORD_SIZE  8
-#define REG_STR_LEN   2
-#define OP_STR_LEN    3
-#define MACRO_STR_LEN 5
+#define TOKENS_PER_LINE  6
+#define KEYWORD_SIZE    16
+#define REG_STR_LEN      2
+#define OP_STR_LEN       3
+#define FLAG_STR_LEN     3
+#define SIZE_STR_LEN     4
+#define HEX_STR_LEN      5
+
+#define LINE_SIZE (TOKENS_PER_LINE * KEYWORD_SIZE)
 
 typedef struct {
     char keyword[KEYWORD_SIZE];
@@ -18,67 +21,75 @@ typedef struct {
 } keycode_map_t;
 
 keycode_map_t op_maps[16] = {
-    (keycode_map_t) {"NOP", NOP},
-    (keycode_map_t) {"MOV", MOV},
-    (keycode_map_t) {"LDI", LDI},
-    (keycode_map_t) {"LDR", LDR},
-    (keycode_map_t) {"STR", STR},
-    (keycode_map_t) {"JMP", JMP},
-    (keycode_map_t) {"JIS", JIS},
-    (keycode_map_t) {"CMP", CMP},
-    (keycode_map_t) {"ADD", ADD},
-    (keycode_map_t) {"SUB", SUB},
-    (keycode_map_t) {"AND", AND},
-    (keycode_map_t) {"IOR", IOR},
-    (keycode_map_t) {"XOR", XOR},
-    (keycode_map_t) {"SHR", SHR},
-    (keycode_map_t) {"SHL", SHL},
-    (keycode_map_t) {"HLT", HLT},
+    (keycode_map_t) {"NOP", OP_NOP},
+    (keycode_map_t) {"MOV", OP_MOV},
+    (keycode_map_t) {"LDI", OP_LDI},
+    (keycode_map_t) {"LDR", OP_LDR},
+    (keycode_map_t) {"STR", OP_STR},
+    (keycode_map_t) {"ADD", OP_ADD},
+    (keycode_map_t) {"SUB", OP_SUB},
+    (keycode_map_t) {"MUL", OP_MUL},
+    (keycode_map_t) {"DIV", OP_DIV},
+    (keycode_map_t) {"IOR", OP_IOR},
+    (keycode_map_t) {"AND", OP_AND},
+    (keycode_map_t) {"XOR", OP_XOR},
+    (keycode_map_t) {"SHR", OP_SHR},
+    (keycode_map_t) {"SHL", OP_SHL},
+    (keycode_map_t) {"ERR", OP_ERR},
+    (keycode_map_t) {"HLT", OP_HLT},
 };
 
 keycode_map_t reg_maps[16] = {
-    (keycode_map_t) {"R0", R0},
-    (keycode_map_t) {"R1", R1},
-    (keycode_map_t) {"R2", R2},
-    (keycode_map_t) {"R3", R3},
-    (keycode_map_t) {"R4", R4},
-    (keycode_map_t) {"R5", R5},
-    (keycode_map_t) {"R6", R6},
-    (keycode_map_t) {"R7", R7},
-    (keycode_map_t) {"R8", R8},
-    (keycode_map_t) {"R9", R9},
-    (keycode_map_t) {"RA", RA},
-    (keycode_map_t) {"BP", BP},
-    (keycode_map_t) {"SP", SP},
-    (keycode_map_t) {"PC", PC},
-    (keycode_map_t) {"IR", IR},
-    (keycode_map_t) {"FL", FL},
+    (keycode_map_t) {"R0", REG_R0},
+    (keycode_map_t) {"R1", REG_R1},
+    (keycode_map_t) {"R2", REG_R2},
+    (keycode_map_t) {"R3", REG_R3},
+    (keycode_map_t) {"R4", REG_R4},
+    (keycode_map_t) {"R5", REG_R5},
+    (keycode_map_t) {"R6", REG_R6},
+    (keycode_map_t) {"R7", REG_R7},
+    (keycode_map_t) {"R8", REG_R8},
+    (keycode_map_t) {"R9", REG_R9},
+    (keycode_map_t) {"RA", REG_RA},
+    (keycode_map_t) {"BP", REG_BP},
+    (keycode_map_t) {"SP", REG_SP},
+    (keycode_map_t) {"PC", REG_PC},
+    (keycode_map_t) {"IR", REG_IR},
+    (keycode_map_t) {"FL", REG_FL},
 };
 
-keycode_map_t macro_maps[6] = {
-    (keycode_map_t) {"_WORD", WORD},
-    (keycode_map_t) {"_BYTE", BYTE},
-    (keycode_map_t) {"_CF", CF},
-    (keycode_map_t) {"_OF", OF},
-    (keycode_map_t) {"_SF", SF},
-    (keycode_map_t) {"_ZF", ZF},
+keycode_map_t flags_maps[9] = {
+    (keycode_map_t) {">FL",  FL_UPDATE},
+    (keycode_map_t) {"?CF",  FL_COND | FL_CF | FL_IS_SET},
+    (keycode_map_t) {"?NC",  FL_COND | FL_CF},
+    (keycode_map_t) {"?OF",  FL_COND | FL_OF | FL_IS_SET},
+    (keycode_map_t) {"?NO",  FL_COND | FL_OF},
+    (keycode_map_t) {"?SF",  FL_COND | FL_SF | FL_IS_SET},
+    (keycode_map_t) {"?NS",  FL_COND | FL_SF},
+    (keycode_map_t) {"?ZF",  FL_COND | FL_ZF | FL_IS_SET},
+    (keycode_map_t) {"?NZ",  FL_COND | FL_ZF},
+};
+
+keycode_map_t size_maps[2] = {
+    (keycode_map_t) {"WORD", 0x00},
+    (keycode_map_t) {"BYTE", FL_BYTE},
 };
 
 keycode_map_t var_maps[256];
 int var_i = 0;
 
-int parse_hex(char* num_str, uint16_t* num_ptr) {
+int parse_hex(char* str, uint16_t* num_ptr) {
     uint16_t num = 0x0000;
-    int str_len = strlen(num_str);
+    int str_len = strlen(str);
 
-    if (str_len > 5 || str_len < 2)
+    if (str_len > HEX_STR_LEN || str_len < 2)
         return 1;
 
-    if (num_str[str_len - 1] != 'H') 
+    if (str[str_len - 1] != 'H') 
         return 1;
     
     for (int i = str_len - 2, j = 0; i >= 0; i--, j++) {
-        char c = num_str[i];
+        char c = str[i];
 
         if (c >= '0' && c <= '9') {
             num += (1 << 4 * j) * (c - '0');
@@ -94,11 +105,30 @@ int parse_hex(char* num_str, uint16_t* num_ptr) {
     return 0;
 }
 
-int parse_op(char *str, uint16_t *op_ptr) {
+int is_op(char *str) {
+    if (strlen(str) != OP_STR_LEN)
+        return 0;
+
     for (int i = 0; i < 16; i++) {
         char *op_str = op_maps[i].keyword;
 
-        if (str[0] == op_str[0] && str[1] == op_str[1] && str[2] == op_str[2]) {
+        if (!strcmp(str, op_str)) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+int parse_op(char *str, uint16_t *op_ptr) {
+    if (strlen(str) != OP_STR_LEN)
+        return 1;
+
+    for (int i = 0; i < 16; i++) {
+        char *op_str = op_maps[i].keyword;
+
+        if (!strcmp(str, op_str)) {
+
             *op_ptr = op_maps[i].code;
             return 0;
         }
@@ -108,11 +138,15 @@ int parse_op(char *str, uint16_t *op_ptr) {
 }
 
 int parse_reg(char *str, uint16_t *reg_ptr) {
+    if (strlen(str) != REG_STR_LEN)
+        return 1;
+
     for (int i = 0; i < 16; i++) {
         char *reg_str = reg_maps[i].keyword;
 
-        if (str[0] == reg_str[0] && str[1] == reg_str[1]) {
+        if (!strcmp(str, reg_str)) {
             *reg_ptr = reg_maps[i].code;
+
             return 0;
         }
     }
@@ -120,12 +154,33 @@ int parse_reg(char *str, uint16_t *reg_ptr) {
     return 1;
 }
 
-int parse_macro(char *str, uint16_t *macro_ptr) {
-    for (int i = 0; i < 6; i++) {
-        char *macro_str = macro_maps[i].keyword;
+int parse_flags(char *str, uint16_t *flags_ptr) {
+    if (strlen(str) != FLAG_STR_LEN)
+        return 1;
 
-        if (strlen(str) == strlen(macro_str) && !strcmp(str, macro_str)) {
-            *macro_ptr = macro_maps[i].code;
+    for (int i = 0; i < 9; i++) {
+        char *flags_str = flags_maps[i].keyword;
+
+        if (strlen(str) == strlen(flags_str) && !strcmp(str, flags_str)) {
+            *flags_ptr |= flags_maps[i].code;
+
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+int parse_size(char *str, uint16_t *flags_ptr) {
+    if (strlen(str) != SIZE_STR_LEN)
+        return 1;
+
+    for (int i = 0; i < 2; i++) {
+        char *size_str = size_maps[i].keyword;
+
+        if (strlen(str) == strlen(size_str) && !strcmp(str, size_str)) {
+            *flags_ptr |= size_maps[i].code;
+
             return 0;
         }
     }
@@ -139,7 +194,7 @@ int resolve_var(char *str, uint16_t* val_ptr) {
 
     str += 2;
 
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < 256; i++) {
         char *var_str = var_maps[i].keyword;
 
         if (strlen(str) == strlen(var_str) && !strcmp(str, var_str)) {
@@ -149,177 +204,179 @@ int resolve_var(char *str, uint16_t* val_ptr) {
         }
     }
 
-    return 1;
-}
-
-int parse_keyword(char *str, uint16_t *code_ptr) {
-    uint16_t code;
-
-    if (strlen(str) >= KEYWORD_SIZE || strlen(str) < 2)
-        return 1;
-
-    if (strlen(str) == OP_STR_LEN && str[0] != '_')
-        return parse_op(str, code_ptr);
-    
-    if (strlen(str) == REG_STR_LEN && str[0] != '_')
-        return parse_reg(str, code_ptr);
-    
-    if (str[0] == '_' && str[1] != '_')
-        return parse_macro(str, code_ptr);
+    printf("UNDEFINED VARIABLE '%s'\n", str);
 
     return 1;
 }
 
-int parse_insn(char **tokens, uint16_t *insn_ptr, uint16_t *val_ptr, int *has_val) 
+int parse_insn(char **tokens, uint32_t *insn_ptr) 
 {
-    uint16_t insn = 0x0000;
-    uint16_t op =   0x0000;
-    uint16_t reg =  0x0000;
-    uint16_t hex =  0x0000;
-    uint16_t macro = 0x0000;
-    int err;
-
-    *has_val = 0;
+    uint32_t msw =   0x0000;
+    uint32_t lsw =   0x0000;
+    uint16_t op =    0x0000;
+    uint16_t reg =   0x0000;
+    uint16_t hex =   0x0000;
+    uint16_t flags = 0x0000;
+    int err = 1;
 
     err = parse_op(tokens[0], &op);
 
     if (err)
         return err;
 
-    insn |= op;
+    msw |= op;
 
     switch (op) {
-        case NOP:
-        case HLT:
-            break;
-        case MOV:
-        case CMP:
-            err = parse_keyword(tokens[1], &reg);
+        case OP_NOP:
+        case OP_ERR:
+        case OP_HLT:
+            err = parse_flags(tokens[1], &flags);
 
-            if (err)
+            if (err && strlen(tokens[1]))
                 return err;
 
-            insn |= ((reg & 0x000F) << 8);
+            if (flags & (FL_UPDATE | FL_BYTE))
+                return 1;
 
-            err = parse_keyword(tokens[2], &reg);
-
-            if (err)
-                return err;
-
-            insn |= ((reg & 0x000F) << 4);
+            lsw |= flags;
 
             break;
-        case LDR:
-        case STR:
-            err = parse_keyword(tokens[1], &reg);
+        case OP_MOV:
+            err = parse_reg(tokens[1], &reg);
 
             if (err)
                 return err;
 
-            insn |= ((reg & 0x000F) << 8);
+            msw |= (reg << 8);
 
-            err = parse_keyword(tokens[2], &reg);
-
-            if (err)
-                return err;
-
-            insn |= ((reg & 0x000F) << 4);
-
-            err = parse_keyword(tokens[3], &macro);
+            err = parse_reg(tokens[2], &reg);
 
             if (err)
                 return err;
 
-            insn |= (macro & 0x000F);
+            msw |= (reg << 4);
+
+            err = parse_flags(tokens[3], &flags);
+
+            if (err && strlen(tokens[3]))
+                return err;
+
+            if (flags & (FL_UPDATE | FL_BYTE))
+                return 1;
+
+            lsw |= flags;
 
             break;
  
-        case JIS:
-            err = parse_keyword(tokens[1], &reg);
+        case OP_LDR:
+        case OP_STR:
+            err = parse_reg(tokens[1], &reg);
 
             if (err)
                 return err;
 
-            insn |= ((reg & 0x000F) << 8);
+            msw |= (reg << 8);
 
-            err = parse_keyword(tokens[2], &macro);
+            err = parse_reg(tokens[2], &reg);
 
             if (err)
                 return err;
 
-            insn |= (macro & 0x000F);
+            msw |= (reg << 4);
+
+            err = parse_size(tokens[3], &flags);
+
+            if (err)
+                return err;
+
+            lsw |= flags;
+
+            err = parse_flags(tokens[4], &flags);
+
+            if (err && strlen(tokens[4]))
+                return err;
+
+            if (flags & FL_UPDATE)
+                return 1;
+
+            lsw |= flags;
 
             break;
-        case LDI:
-            err = parse_keyword(tokens[1], &reg);
+        case OP_LDI:
+            err = parse_reg(tokens[1], &reg);
 
             if (err)
                 return err;
 
-            insn |= ((reg & 0x000F) << 8);
+            msw |= (reg << 8);
 
-            err = resolve_var(tokens[2], &hex);
-
-            if (!err) {
-                *has_val = 1;
-                *val_ptr = hex;
-
-                break;
-            }
-                
             err = parse_hex(tokens[2], &hex);
 
             if (err)
+                err = resolve_var(tokens[2], &hex);
+
+            if (err)
                 return err;
 
-            *has_val = 1;
-            *val_ptr = hex;
+            lsw |= hex;
+
+            err = parse_flags(tokens[3], &flags);
+
+            if (err && strlen(tokens[3]))
+                return err;
+
+            if (flags & (FL_UPDATE | FL_BYTE))
+                return 1;
+
+            msw |= flags;
 
             break;
-        case JMP:
-            err = parse_keyword(tokens[1], &reg);
+        case OP_ADD:
+        case OP_SUB:
+        case OP_MUL:
+        case OP_DIV:
+        case OP_IOR:
+        case OP_AND:
+        case OP_XOR:
+        case OP_SHR:
+        case OP_SHL:
+            err = parse_reg(tokens[1], &reg);
 
             if (err)
                 return err;
 
-            insn |= ((reg & 0x000F) << 8);
+            msw |= (reg << 8);
 
-            break;
-        case ADD:
-        case SUB:
-        case AND:
-        case IOR:
-        case XOR:
-        case SHR:
-        case SHL:
-            err = parse_keyword(tokens[1], &reg);
+            err = parse_reg(tokens[2], &reg);
 
             if (err)
                 return err;
 
-            insn |= ((reg & 0x000F) << 8);
+            msw |= (reg << 4);
 
-            err = parse_keyword(tokens[2], &reg);
-
-            if (err)
-                return err;
-
-            insn |= ((reg & 0x000F) << 4);
-            
-            err = parse_keyword(tokens[3], &reg);
+            err = parse_reg(tokens[3], &reg);
 
             if (err)
                 return err;
 
-            insn |= (reg & 0x000F);
+            msw |= reg;
+
+            err = parse_flags(tokens[4], &flags);
+
+            if (err && strlen(tokens[4]))
+                return err;
+
+            if (flags & FL_BYTE)
+                return 1;
+
+            lsw |= flags;
 
             break;
         default:
             return 1;
     }
    
-    *insn_ptr = insn;
-    *val_ptr = hex;
+    *insn_ptr = (msw << 16) | lsw;
 
     return 0;
 }
@@ -347,14 +404,14 @@ char** load_file(char *path, int *line_count_ptr) {
         return NULL;
 
     char **lines;
-    char c;
     char line[LINE_SIZE];
+    int c;
     int line_count = 0;
     int i = 0;
     int j = 0;
 
     line_count = get_line_count(fptr);
-    lines = calloc(line_count + 100, sizeof(char*));
+    lines = calloc(line_count, sizeof(char*));
 
     if (!lines)
         return NULL;
@@ -370,15 +427,16 @@ char** load_file(char *path, int *line_count_ptr) {
 
     while ((c = fgetc(fptr)) != EOF) {
         if (c == '\n') {
-            memcpy(lines[i++], line, LINE_SIZE);
-            memset(line, 0x00, LINE_SIZE);    
+            strncpy(lines[i++], line, LINE_SIZE);
+            line[LINE_SIZE - 1] = '\0';
+            memset(line, '\0', LINE_SIZE);    
             j = 0;
         } else {
             line[j++] = c;
         }
     }
 
-    memset(line, 0x00, LINE_SIZE);
+    memset(line, '\0', LINE_SIZE);
     *line_count_ptr = line_count;
 
     fclose(fptr);
@@ -395,14 +453,14 @@ char** tokenize_line(char* line) {
     if (strlen(line) >= LINE_SIZE)
         return NULL;
 
-    memset(token, 0x00, KEYWORD_SIZE);     
+    memset(token, '\0', KEYWORD_SIZE);     
 
-    tokens = calloc(4, sizeof(char*));
+    tokens = calloc(TOKENS_PER_LINE, sizeof(char*));
 
     if (!tokens)
         return NULL;
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < TOKENS_PER_LINE; i++) {
         char *token = calloc(KEYWORD_SIZE, sizeof(char));
 
         if (!token)
@@ -411,23 +469,25 @@ char** tokenize_line(char* line) {
         tokens[i] = token;
     }
 
-
-    for (int k = 0; k < strlen(line); k++) {
+    for (int k = 0; k < strlen(line) && i < TOKENS_PER_LINE && j < KEYWORD_SIZE; k++) {
         char c = line[k];
 
-        // if (k >= KEYWORD_SIZE)
-
         if (c == ' ') {
-            memcpy(tokens[i++], token, KEYWORD_SIZE);
-            memset(token, 0x00, KEYWORD_SIZE);     
+            strncpy(tokens[i++], token, KEYWORD_SIZE - 1);
+            memset(token, '\0', KEYWORD_SIZE);     
             j = 0;
         } else if (k == strlen(line) - 1) {
             token[j++] = c; 
-            memcpy(tokens[i++], token, KEYWORD_SIZE);
-            memset(token, 0x00, KEYWORD_SIZE);     
+            strncpy(tokens[i++], token, KEYWORD_SIZE - 1);
+            memset(token, '\0', KEYWORD_SIZE);     
         } else {
             token[j++] = c; 
         }
+    }
+
+    if (j == KEYWORD_SIZE) {
+        printf("KEYWORD LENGTH OUT OF BOUNDS\n");
+        return NULL;
     }
 
     return tokens;
@@ -435,21 +495,32 @@ char** tokenize_line(char* line) {
 
 int set_var(char *str, uint16_t val) 
 {
-    if (strlen(str) < 4 || str[0] != '_' || str[1] != '_' || str[strlen(str) - 1] != ':')
+    if (strlen(str) < 4 || str[0] != '_' || str[1] != '_' || str[strlen(str) - 1] != ':') {
+        printf("INVALID SYNTAX '%s'\n", str);
         return 1;
+    }
 
     str[strlen(str) - 1] = '\0';
     str += 2;
 
-    memcpy(var_maps[var_i].keyword, str, strlen(str));
+    for (int i = 0; i < var_i; i++) {
+        if (!strcmp(str, var_maps[i].keyword)) {
+            printf("VARIABLE '%s' HAS BEEN ALREADY SET TO '%04X'\n", str, var_maps[i].code);
+            return 1;
+        }
+    }
+
+    strncpy(var_maps[var_i].keyword, str, KEYWORD_SIZE - 1);
     var_maps[var_i].code = val; 
 
     if (var_i < 63)
         var_i++;
-    else 
+    else {
+        printf("NO MORE SPACE VAR VARIABLES\n");
         return 1;
+    }
 
-    printf("VARIABLE '%s' IS SET TO '%04X'\n\n", str, val);
+    printf("VARIABLE '%s' HAS BEEN SUCCESSFULLY SET TO '%04X'\n", str, val);
 
     return 0;
 }
@@ -461,7 +532,6 @@ int preprocess(char **lines, int line_count)
     uint16_t addr = 0;
 
     for (int i = 0; i < line_count; i++) {
-        uint16_t op;
         char *line = lines[i];
         char **tokens;
 
@@ -473,31 +543,25 @@ int preprocess(char **lines, int line_count)
         if (!tokens)
             return 1;
 
-        err = parse_op(tokens[0], &op);
-
-        if (!err && op == LDI) {
-            addr += 4;
-            continue;
-        } else if (!err) {
-            addr += 2;
-            continue;
+        if (!is_op(tokens[0])) {
+            err = set_var(tokens[0], addr);
+            line[0] = ';';
         }
 
-        err = set_var(tokens[0], addr);
-
-        if (err)
+        if (err) {
+            printf("ERROR: COULD NOT SET VARIABLE '%s'\n", tokens[0]);
             return 1;
+        }
 
-        line[0] = ';';
+        addr += 4;
 
-        //for (int i = 1; i < LINE_SIZE - 2; i++)
-        //    line[i] = ' ';
-
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < TOKENS_PER_LINE; i++)
             free(tokens[i]);
 
         free(tokens);
     }
+
+    printf("\n");
 
     return 0;
 }
@@ -508,7 +572,7 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
     char* code = NULL; 
     char* code_goal = NULL;
 
-    code_size = line_count * 4;
+    code_size = line_count * 8;
     code = calloc(code_size, sizeof(char));
 
     if (!code)
@@ -516,15 +580,13 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
 
     for (int i = 0; i < line_count; i++) { 
         char **tokens;
-        uint16_t insn;
-        uint16_t val;
-        int has_val;
+        uint32_t insn;
         int err;
-
-        printf("LINE: %3d: '%s'\n", i, lines[i]);
 
         if (lines[i][0] == ';' || lines[i][0] == '\0')
             continue;
+
+        printf("LINE %2.0d: %s\n", i + 1, lines[i]);
 
         tokens = tokenize_line(lines[i]);
 
@@ -533,32 +595,23 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
             return NULL;
         }
 
-        err = parse_insn(tokens, &insn, &val, &has_val);
+        err = parse_insn(tokens, &insn);
 
         if (err) {
             printf("ERROR: PARSING INSTRUCTION\n");
             return NULL;
         }
 
-        printf("CODE:      %04X", insn);
+        printf("CODE:    %04X\n\n", insn);
 
-        code[j] = (insn >> 8);
-        code[j + 1] = insn & 0x00FF;
+        code[j + 0] = (insn >> 24);
+        code[j + 1] = (insn >> 16);
+        code[j + 2] = (insn >>  8);
+        code[j + 3] = (insn);
 
-        j += 2;
+        j += 4;
 
-        if (has_val) {
-            code[j] = (val >> 8);
-            code[j + 1] = val & 0x00FF;
-
-            printf(" %04X", val);
-
-            j += 2;
-        }
-
-        printf("\n\n");
-
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < TOKENS_PER_LINE; i++)
             free(tokens[i]);
 
         free(tokens);
