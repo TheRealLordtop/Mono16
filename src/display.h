@@ -1,6 +1,14 @@
 #include <stdio.h>
 
-#define SCREEN_WIDTH 320
-#define SCREEN_HEIGHT 320
+#include "raylib.h"
 
-void display();
+#define SCREEN_WIDTH 640
+#define SCREEN_HEIGHT 480
+
+#define TILE_ROWS 30
+#define TILE_COLS 40
+#define TILE_SIZE 16
+
+void poll_fb(Font font);
+
+void run_gpu(Font font);

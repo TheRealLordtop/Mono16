@@ -32,14 +32,12 @@ void dump_regs() {
     }
 }
 
-void dump_mem() {
-    for (uint16_t pc = 0; pc < 257; pc += 2) {
-        uint16_t insn = (mem[pc] << 8) | mem[pc + 1];
+void dump_mem(int offset) {
+    for (uint16_t i = offset; i < offset + 0x0100; i += 1) {
+        if ((i - offset) % 32 == 0)
+            printf("\n%04X: ", i);
 
-        if (pc % 24 == 0)
-            printf("\n");
-
-        printf("%04X: %04X | ", pc, insn);
+        printf("%02X ", mem[i]);
     }
 
     printf("\n");
@@ -125,8 +123,6 @@ int exec_on_flags(uint8_t fl)
 
 void update_flags(uint32_t res, uint16_t op1, uint16_t op2) 
 {
-    printf("FLAGS UPDATED\n");
-
     if (res >= 0x10000)
         regs[REG_FL] |= FL_CF;
 
@@ -140,12 +136,14 @@ void update_flags(uint32_t res, uint16_t op1, uint16_t op2)
         regs[REG_FL] |= FL_ZF;
 }
 
-int run_cpu() 
+int run_cpu(int cpu_status) 
 {
-    int cpu_stop = 0;
     uint32_t insn = 0x00000000;
     uint16_t msw, lsw, op;
     uint8_t  rx, ry, rz, fl;
+
+    if (cpu_status == CPU_HALTED)
+        return cpu_status;
 
     insn |= (mem[regs[REG_PC] + 0] << 24);
     insn |= (mem[regs[REG_PC] + 1] << 16);
@@ -165,11 +163,16 @@ int run_cpu()
 
     switch (op) {
         case OP_NOP:
+            if (fl & FL_UPDATE)
+                cpu_status = CPU_INVALID_INSN;
 
             break;
         case OP_MOV:
             if (exec_on_flags(fl))
                 regs[rx] = regs[ry];
+
+            if (fl & FL_UPDATE)
+                cpu_status = CPU_INVALID_INSN;
 
             break;
         case OP_LDI:
@@ -177,6 +180,9 @@ int run_cpu()
 
             if (exec_on_flags(fl))
                 regs[rx] = lsw;
+
+            if (fl & FL_UPDATE)
+                cpu_status = CPU_INVALID_INSN;
 
             break;
         case OP_LDR:
@@ -187,6 +193,9 @@ int run_cpu()
                 regs[rx] |=  mem[regs[ry]];
             }
 
+            if (fl & FL_UPDATE)
+                cpu_status = CPU_INVALID_INSN;
+
             break;
         case OP_STR:
             if (exec_on_flags(fl)) {
@@ -195,6 +204,9 @@ int run_cpu()
 
                 mem[regs[rx]] = regs[ry];
             }
+
+            if (fl & FL_UPDATE)
+                cpu_status = CPU_INVALID_INSN;
 
             break;
         case OP_ADD:
@@ -225,15 +237,23 @@ int run_cpu()
 
             break;
         case OP_DIV:
-            if (!regs[rz])
-                return 2;
+            if (!regs[rz]) {
+                cpu_status = CPU_INVALID_INSN;
+                break;
+            }
 
             if (exec_on_flags(fl)) {
                 regs[rx] = regs[ry] / regs[rz];
 
+                if (!regs[rz]) {
+                    cpu_status = CPU_INVALID_INSN;
+                    break;
+                }
+
                 if (fl & FL_UPDATE)
                     update_flags((uint32_t) regs[ry] / regs[rz], regs[ry], regs[rz]);    
             }
+
 
             break;
         case OP_IOR:
@@ -282,31 +302,23 @@ int run_cpu()
             break;
         case OP_ERR:
             if (exec_on_flags(fl))
-                cpu_stop = 2;
+                cpu_status = CPU_INVALID_INSN;
 
             break;
         case OP_HLT:
             if (exec_on_flags(fl))
-                cpu_stop = 1;
+                cpu_status = CPU_HALTED;
 
             break;
         default:
-            cpu_stop = 2;
+            cpu_status = CPU_INVALID_INSN;
 
             break;
     }
 
-    printf("\nMEMORY DUMP:\n");
+    // dump_regs();
 
-    dump_mem();
-    
-    printf("\nREGISTER DUMP:\n");
-
-    dump_regs();
-
-    printf("INSTRUCTION: %08X\n", insn);
-
-    return cpu_stop;
+    return cpu_status;
 }
 
 int load_prog(char *path, int nbytes) {

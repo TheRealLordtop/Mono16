@@ -52,12 +52,26 @@
 #define FL_SF     0b00000010
 #define FL_ZF     0b00000001
 
+// CPU states
+
+#define CPU_RUNNING 0
+#define CPU_HALTED 1
+#define CPU_INVALID_INSN 2
+
 // Display
 
-#define BMP_ROM_OFFSET 0xE000
-#define BMP_ROM_SIZE 0x2000
-#define FB_SIZE 1200 
+#define FB_OFFSET   0xF5A0
+#define MMIO_OFFSET 0xFF00
 
+#define REG_GPU_CTRL       0xFF00
+#define REG_GPU_TILE_ROW   0xFF01
+#define REG_GPU_TILE_COL   0xFF02
+#define REG_GPU_TILE_COLOR 0xFF03
+#define REG_GPU_TILE_CODE  0xFF05
+
+#define GPU_CTRL_ACCEL_MODE_ENABLE 0b00000100
+#define GPU_CTRL_TRIGGER_ENABLE    0b00000010
+#define GPU_CTRL_TRIGGER_ACTION    0b00000001
 
 #endif
 
