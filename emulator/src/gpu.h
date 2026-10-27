@@ -1,3 +1,6 @@
+#ifndef GPU_H
+#define GPU_H
+
 #include <stdio.h>
 
 #include "raylib.h"
@@ -12,3 +15,5 @@
 void poll_fb(Font font);
 
 void run_gpu(Font font);
+
+#endif

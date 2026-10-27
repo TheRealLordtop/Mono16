@@ -1,11 +1,8 @@
-all:
-	gcc -o build/emulate src/main.c src/display.c src/emulator.c -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
-
 emu:
-	gcc src/emulator.c -o build/emulate
+	gcc -o build/emulate emulator/src/main.c emulator/src/gpu.c emulator/src/kbd.c emulator/src/cpu.c -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
 asm:
-	gcc src/assembler.c -o build/assemble
+	gcc emulator/src/asm.c -o build/assemble
 
 draw:
 	gcc -o build/draw src/draw.c -lraylib -lGL -lm -lpthread -ldl -lrt -lX11

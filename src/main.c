@@ -1,8 +1,8 @@
 #include <stdio.h>
 
-#include "display.h"
-#include "emulator.h"
-#include "hardware.h"
+#include "cpu.h"
+#include "hdw.h"
+#include "gpu.h"
 #include "raylib.h"
 
 int main(int argc, char **argv) {

@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "hardware.h"
+#include "hdw.h"
 
 #define TOKENS_PER_LINE  6
 #define KEYWORD_SIZE    16
@@ -555,6 +555,8 @@ int preprocess(char **lines, int line_count)
 
         addr += 4;
 
+        // printf("LINE: %s\n", line);
+
         for (int i = 0; i < TOKENS_PER_LINE; i++)
             free(tokens[i]);
 
@@ -577,6 +579,8 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
 
     if (!code)
         return NULL;
+        
+    uint16_t addr = 0;
 
     for (int i = 0; i < line_count; i++) { 
         char **tokens;
@@ -586,7 +590,9 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
         if (lines[i][0] == ';' || lines[i][0] == '\0')
             continue;
 
-        printf("LINE %2.0d: %s\n", i + 1, lines[i]);
+        addr += 4;
+
+        printf("LINE    %2.0d: %s\n", i + 1, lines[i]);
 
         tokens = tokenize_line(lines[i]);
 
@@ -602,7 +608,7 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
             return NULL;
         }
 
-        printf("CODE:    %04X\n\n", insn);
+        printf("ADDR: %04X: %04X\n\n", addr, insn);
 
         code[j + 0] = (insn >> 24);
         code[j + 1] = (insn >> 16);

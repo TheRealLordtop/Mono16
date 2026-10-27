@@ -1,9 +1,7 @@
-#include <stdio.h>
-
-#include "emulator.h"
-#include "display.h"
+#include "hdw.h"
+#include "gpu.h"
+#include "mem.h"
 #include "raylib.h"
-#include "hardware.h"
 
 typedef struct {
     uint8_t color_4;
@@ -60,7 +58,6 @@ void poll_fb(Font font) {
 
 void run_gpu(Font font) 
 {
-
     if ((mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE) && !(mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ACTION))
         return;
 

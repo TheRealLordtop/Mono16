@@ -4,8 +4,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "emulator.h"
-#include "hardware.h"
+#include "cpu.h"
+#include "hdw.h"
+#include "mem.h"
 
 uint8_t mem[MEM_SIZE] = {0};
 uint16_t regs[16] = {0};
@@ -32,8 +33,8 @@ void dump_regs() {
     }
 }
 
-void dump_mem(int offset) {
-    for (uint16_t i = offset; i < offset + 0x0100; i += 1) {
+void dump_mem(int offset, int nbytes) {
+    for (uint16_t i = offset; i < offset + nbytes; i++) {
         if ((i - offset) % 32 == 0)
             printf("\n%04X: ", i);
 
@@ -123,6 +124,8 @@ int exec_on_flags(uint8_t fl)
 
 void update_flags(uint32_t res, uint16_t op1, uint16_t op2) 
 {
+    regs[REG_FL] = 0x0000;
+
     if (res >= 0x10000)
         regs[REG_FL] |= FL_CF;
 
@@ -136,6 +139,52 @@ void update_flags(uint32_t res, uint16_t op1, uint16_t op2)
         regs[REG_FL] |= FL_ZF;
 }
 
+void handle_int() {
+    uint8_t dev_flag;
+    uint8_t status = mem[REG_INT_DEV_STATUS];
+
+    if (!status) 
+        return;
+
+    for (dev_flag = 0x80; dev_flag && !(status & dev_flag); dev_flag >>= 1);
+
+    if (!(mem[REG_INT_DEV_CTRL]) || !(dev_flag & mem[REG_INT_DEV_CONF])) {
+        mem[REG_INT_DEV_STATUS] = 0;
+        return;
+    }
+
+    mem[REG_INT_DEV_STATUS] = 0;
+    mem[REG_INT_DEV_CTRL] = 0;
+    mem[REG_INT_DEV_RET] = regs[REG_PC];
+
+    switch (dev_flag) {
+        case INT_DEV_0:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_0];
+            break;
+        case INT_DEV_1:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_1];
+            break;
+        case INT_DEV_2:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_2];
+            break;
+        case INT_DEV_3:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_3];
+            break;
+        case INT_DEV_4:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_4];
+            break;
+        case INT_DEV_5:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_5];
+            break;
+        case INT_DEV_6:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_6];
+            break;
+        case INT_DEV_7:
+            regs[REG_PC] = mem[REG_INT_DEV_VEC_7];
+            break;
+    } 
+}
+
 int run_cpu(int cpu_status) 
 {
     uint32_t insn = 0x00000000;
@@ -144,6 +193,8 @@ int run_cpu(int cpu_status)
 
     if (cpu_status == CPU_HALTED)
         return cpu_status;
+
+    handle_int();
 
     insn |= (mem[regs[REG_PC] + 0] << 24);
     insn |= (mem[regs[REG_PC] + 1] << 16);
@@ -187,10 +238,12 @@ int run_cpu(int cpu_status)
             break;
         case OP_LDR:
             if (exec_on_flags(fl)) {
-                if (!(fl & FL_BYTE))
-                    regs[rx] |= (mem[regs[ry] + 1] << 8);
-
-                regs[rx] |=  mem[regs[ry]];
+                if (!(fl & FL_BYTE)) {
+                    regs[rx]  = (mem[regs[ry] + 1] << 8);
+                    regs[rx] |=  mem[regs[ry]];
+                } else {
+                    regs[rx]  =  mem[regs[ry]];
+                }
             }
 
             if (fl & FL_UPDATE)
@@ -269,8 +322,9 @@ int run_cpu(int cpu_status)
             if (exec_on_flags(fl)) {
                 regs[rx] = regs[ry] & regs[rz];
 
-                if (fl & FL_UPDATE)
+                if (fl & FL_UPDATE) {
                     update_flags((uint32_t) regs[ry] & regs[rz], regs[ry], regs[rz]);    
+                }
             }
 
             break;
