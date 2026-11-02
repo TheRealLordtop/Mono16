@@ -2,13 +2,14 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "cpu.h"
 #include "hdw.h"
 #include "mem.h"
 
-uint8_t mem[MEM_SIZE] = {0};
+uint8_t mem[MEM_SIZE];
 uint16_t regs[16] = {0};
 
 void dump_regs() {
@@ -53,7 +54,7 @@ int load_to_mem(uint8_t *mem, char *path, int offset) {
     fptr = fopen(path, "r");
 
     if (!fptr) {
-        printf("CAN'T OPEN FILE\n");
+        printf("CAN'T OPEN FILE %s\n", path);
         return 1;
     }
 
@@ -86,6 +87,18 @@ int load_to_mem(uint8_t *mem, char *path, int offset) {
     fclose(fptr);
     
     return 0;
+}
+
+void power_on() {
+    for (int i = 0; i < MMIO_OFFSET; i++)
+        mem[i] = rand() & 0xFF;
+
+    load_to_mem(mem, "machine/firmware.rom", FIRMWARE_ROM_OFFSET);
+}
+
+void reset_cpu() 
+{
+   regs[REG_PC] = FIRMWARE_ROM_OFFSET;
 }
 
 int exec_on_flags(uint8_t fl) 
@@ -139,6 +152,7 @@ void update_flags(uint32_t res, uint16_t op1, uint16_t op2)
         regs[REG_FL] |= FL_ZF;
 }
 
+/*
 void handle_int() {
     uint8_t dev_flag;
     uint8_t status = mem[REG_INT_DEV_STATUS];
@@ -184,6 +198,7 @@ void handle_int() {
             break;
     } 
 }
+*/
 
 int run_cpu(int cpu_status) 
 {
@@ -194,12 +209,14 @@ int run_cpu(int cpu_status)
     if (cpu_status == CPU_HALTED)
         return cpu_status;
 
-    handle_int();
+    // handle_int();
 
     insn |= (mem[regs[REG_PC] + 0] << 24);
     insn |= (mem[regs[REG_PC] + 1] << 16);
     insn |= (mem[regs[REG_PC] + 2] <<  8);
     insn |=  mem[regs[REG_PC] + 3];
+
+    // printf("INSTRUCTION: %08X\n", insn);
 
     msw = ((insn & 0xFFFF0000) >> 16);
     lsw =  (insn & 0x0000FFFF);
@@ -321,7 +338,7 @@ int run_cpu(int cpu_status)
             }
 
 
-            if (!regs[rz]) {
+            if (!val) {
                 cpu_status = CPU_INVALID_INSN;
                 break;
             }
@@ -417,34 +434,4 @@ int run_cpu(int cpu_status)
     // dump_regs();
 
     return cpu_status;
-}
-
-int load_prog(char *path, int nbytes) {
-    FILE *fptr;
-    char *code;
-    long nread;
-
-    fptr = fopen(path, "r");
-
-    if (!fptr)
-        return 1;
-
-    code = calloc(nbytes, sizeof(char));
-    
-    if (!code)
-        return 1;
-
-    nread = fread(code, sizeof(char), nbytes, fptr); 
-
-    if (!nread)
-        return 1;
-
-    memcpy(mem, code, nbytes);
-
-    free(code);
-
-    fclose(fptr);
-    
-    return 0;
-
 }

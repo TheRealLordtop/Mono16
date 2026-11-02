@@ -1,27 +1,23 @@
 #include <stdio.h>
+#include <time.h>
 
 #include "cpu.h"
+#include "disk.h"
 #include "hdw.h"
 #include "gpu.h"
 #include "kbd.h"
 #include "raylib.h"
 
 int main(int argc, char **argv) {
+    FILE *disk;
     int err = 0;
     int cpu_status;
 
-    if (argc < 2) {
-        printf("ERROR: NOT ENOUGH ARGUMENTS...\n");
-        return 1;
-    }
+    srand(time(NULL));
 
-    printf("LOADING PROGRAM INTO MEMORY...\n");
-    err = load_to_mem(mem, argv[1], 0x0000);
-
-    if (err) {
-        printf("ERROR: LOADING INTO MEMORY FAILED...\n");
-        return err;
-    }
+    err = printf("POWER ON\n");
+    power_on();
+    reset_cpu();
 
     SetTraceLogLevel(LOG_NONE); 
 
@@ -33,29 +29,34 @@ int main(int argc, char **argv) {
 
     RenderTexture2D target = LoadRenderTexture(SCREEN_WIDTH, SCREEN_HEIGHT);
 
+    printf("RUNNING\n");
+
     while (!WindowShouldClose()) {
         send_key();
 
         cpu_status = run_cpu(cpu_status);
 
         /*
+
         printf("\nMEMORY DUMP:\n");
 
-        dump_mem(0xF5A0, 16);
+        dump_mem(0xFF8C, 4);
 
-        dump_mem(0xFF45, 16);
-       
         printf("\nREGISTER DUMP:\n");
 
         dump_regs();
-        
+
         */
+        
         if (cpu_status == CPU_INVALID_INSN) {
             printf("INVALID INSTRUCTION\n");
-            break;
+            ClearBackground(BLACK);
+            usleep(3000000);
+            reset_cpu();
+            cpu_status = CPU_RUNNING;
         }
 
-        // usleep(500000);
+        // usleep(1000);
 
         BeginTextureMode(target);
             run_gpu(font);
@@ -73,7 +74,11 @@ int main(int argc, char **argv) {
 
     printf("\nMEMORY DUMP:\n");
 
-    dump_mem(0xFF45, 16);
+    dump_mem(0xF4A0, 16);
+
+    dump_mem(0xFE45, 16);
+
+    dump_mem(0xFF00, 255);
     
     printf("\nREGISTER DUMP:\n");
 

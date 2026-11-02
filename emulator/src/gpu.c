@@ -64,19 +64,12 @@ void run_gpu(Font font)
     if ((mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE) && (mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ACTION)) {
         mem[REG_GPU_CTRL] &= ~(GPU_CTRL_TRIGGER_ACTION);
 
-
-        if (mem[REG_GPU_CTRL] & GPU_CTRL_ACCEL_MODE_ENABLE)
-            put_tile(font);
-        else
-            poll_fb(font);
+        poll_fb(font);
 
         return;
     }
 
     if (!(mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE)) {
-        if (mem[REG_GPU_CTRL] & GPU_CTRL_ACCEL_MODE_ENABLE)
-            put_tile(font);
-        else
-            poll_fb(font);
+        poll_fb(font);
     }
 }

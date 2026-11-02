@@ -484,11 +484,11 @@ int set_var(char *str, uint16_t val)
     return 0;
 }
 
-int preprocess(char **lines, int line_count) 
+int preprocess(char **lines, int line_count, uint16_t addr) 
 {
     int err = 0;
     int var_i = 0;
-    uint16_t addr = 0;
+    // uint16_t addr = 0;
 
     for (int i = 0; i < line_count; i++) {
         char *line = lines[i];
@@ -613,11 +613,12 @@ int store_file(char *code, int code_size, char *path) {
 int main(int argc, char **argv) {
     char **lines;
     char *code;
+    uint16_t offset;
     int line_count;
     int code_size;
     int err;
 
-    if (argc < 3) {
+    if (argc < 4) {
         printf("ERROR: NOT ENOUGH ARGUMENTS\n");
         return 1;
     }
@@ -629,7 +630,14 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    err = preprocess(lines, line_count);
+    err = parse_hex(argv[3], &offset);
+
+    if (err) {
+        printf("ERROR: UNDEFINED OFFSET\n");
+        return 1;
+    }
+
+    err = preprocess(lines, line_count, offset);
 
     if (err) {
         printf("ERROR: PREPROCESSING\n");

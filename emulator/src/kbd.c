@@ -10,7 +10,6 @@ void send_key() {
     uint8_t key = GetKeyPressed();
 
     if (key) {
-        mem[REG_INT_DEV_STATUS] = INT_DEV_0;
         mem[REG_KBD_STATUS] |= KBD_STATUS_PRESSED;
 
         mem[REG_KBD_CODE] = key;

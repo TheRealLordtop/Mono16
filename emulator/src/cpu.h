@@ -18,6 +18,10 @@ void dump_mem(int offset, int nbytes);
 
 int load_to_mem(uint8_t *mem, char *path, int offset);
 
+void power_on();
+
+void reset_cpu();
+
 int run_cpu(int cpu_status);
 
 int load_prog(char *path, int nbytes);
