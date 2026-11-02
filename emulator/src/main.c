@@ -42,18 +42,20 @@ int main(int argc, char **argv) {
         printf("\nMEMORY DUMP:\n");
 
         dump_mem(0xF5A0, 16);
+
+        dump_mem(0xFF45, 16);
        
         printf("\nREGISTER DUMP:\n");
 
         dump_regs();
-
+        
+        */
         if (cpu_status == CPU_INVALID_INSN) {
             printf("INVALID INSTRUCTION\n");
             break;
         }
-        */
 
-        // usleep(200000);
+        // usleep(500000);
 
         BeginTextureMode(target);
             run_gpu(font);
@@ -71,9 +73,7 @@ int main(int argc, char **argv) {
 
     printf("\nMEMORY DUMP:\n");
 
-    dump_mem(0xF5A0, 16);
-
-    dump_mem(0x0000, 128);
+    dump_mem(0xFF45, 16);
     
     printf("\nREGISTER DUMP:\n");
 

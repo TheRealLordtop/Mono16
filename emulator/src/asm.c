@@ -23,7 +23,6 @@ typedef struct {
 keycode_map_t op_maps[16] = {
     (keycode_map_t) {"NOP", OP_NOP},
     (keycode_map_t) {"MOV", OP_MOV},
-    (keycode_map_t) {"LDI", OP_LDI},
     (keycode_map_t) {"LDR", OP_LDR},
     (keycode_map_t) {"STR", OP_STR},
     (keycode_map_t) {"ADD", OP_ADD},
@@ -35,7 +34,6 @@ keycode_map_t op_maps[16] = {
     (keycode_map_t) {"XOR", OP_XOR},
     (keycode_map_t) {"SHR", OP_SHR},
     (keycode_map_t) {"SHL", OP_SHL},
-    (keycode_map_t) {"ERR", OP_ERR},
     (keycode_map_t) {"HLT", OP_HLT},
 };
 
@@ -54,25 +52,29 @@ keycode_map_t reg_maps[16] = {
     (keycode_map_t) {"BP", REG_BP},
     (keycode_map_t) {"SP", REG_SP},
     (keycode_map_t) {"PC", REG_PC},
-    (keycode_map_t) {"IR", REG_IR},
+    (keycode_map_t) {"LR", REG_LR},
     (keycode_map_t) {"FL", REG_FL},
 };
 
-keycode_map_t flags_maps[9] = {
-    (keycode_map_t) {">FL",  FL_UPDATE},
-    (keycode_map_t) {"?CF",  FL_COND | FL_CF | FL_IS_SET},
-    (keycode_map_t) {"?NC",  FL_COND | FL_CF},
-    (keycode_map_t) {"?OF",  FL_COND | FL_OF | FL_IS_SET},
-    (keycode_map_t) {"?NO",  FL_COND | FL_OF},
-    (keycode_map_t) {"?SF",  FL_COND | FL_SF | FL_IS_SET},
-    (keycode_map_t) {"?NS",  FL_COND | FL_SF},
-    (keycode_map_t) {"?ZF",  FL_COND | FL_ZF | FL_IS_SET},
-    (keycode_map_t) {"?NZ",  FL_COND | FL_ZF},
+keycode_map_t mf_maps[8] = {
+    (keycode_map_t) {"?CF",  MF_COND | MF_CF | MF_IS_SET},
+    (keycode_map_t) {"?NC",  MF_COND | MF_CF},
+    (keycode_map_t) {"?OF",  MF_COND | MF_OF | MF_IS_SET},
+    (keycode_map_t) {"?NO",  MF_COND | MF_OF},
+    (keycode_map_t) {"?SF",  MF_COND | MF_SF | MF_IS_SET},
+    (keycode_map_t) {"?NS",  MF_COND | MF_SF},
+    (keycode_map_t) {"?ZF",  MF_COND | MF_ZF | MF_IS_SET},
+    (keycode_map_t) {"?NZ",  MF_COND | MF_ZF},
 };
 
-keycode_map_t size_maps[2] = {
+keycode_map_t af_maps[1] = {
+    (keycode_map_t) {">FL",  AF_UPDATE_FL},
+};
+
+
+keycode_map_t tf_maps[2] = {
     (keycode_map_t) {"WORD", 0x00},
-    (keycode_map_t) {"BYTE", FL_BYTE},
+    (keycode_map_t) {"BYTE", TF_BYTE},
 };
 
 keycode_map_t var_maps[256];
@@ -154,32 +156,15 @@ int parse_reg(char *str, uint16_t *reg_ptr) {
     return 1;
 }
 
-int parse_flags(char *str, uint16_t *flags_ptr) {
-    if (strlen(str) != FLAG_STR_LEN)
+int parse_flags(char *str, keycode_map_t *maps, int map_size, uint8_t *flags_ptr) {
+    if (strlen(str) < FLAG_STR_LEN || strlen(str) > SIZE_STR_LEN)
         return 1;
 
-    for (int i = 0; i < 9; i++) {
-        char *flags_str = flags_maps[i].keyword;
+    for (int i = 0; i < map_size; i++) {
+        char *flags_str = maps[i].keyword;
 
         if (strlen(str) == strlen(flags_str) && !strcmp(str, flags_str)) {
-            *flags_ptr |= flags_maps[i].code;
-
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-int parse_size(char *str, uint16_t *flags_ptr) {
-    if (strlen(str) != SIZE_STR_LEN)
-        return 1;
-
-    for (int i = 0; i < 2; i++) {
-        char *size_str = size_maps[i].keyword;
-
-        if (strlen(str) == strlen(size_str) && !strcmp(str, size_str)) {
-            *flags_ptr |= size_maps[i].code;
+            *flags_ptr |= maps[i].code;
 
             return 0;
         }
@@ -216,7 +201,7 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
     uint16_t op =    0x0000;
     uint16_t reg =   0x0000;
     uint16_t hex =   0x0000;
-    uint16_t flags = 0x0000;
+    uint8_t flags =  0x00;
     int err = 1;
 
     err = parse_op(tokens[0], &op);
@@ -228,107 +213,82 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
 
     switch (op) {
         case OP_NOP:
-        case OP_ERR:
         case OP_HLT:
-            err = parse_flags(tokens[1], &flags);
-
-            if (err && strlen(tokens[1]))
-                return err;
-
-            if (flags & (FL_UPDATE | FL_BYTE))
-                return 1;
-
-            lsw |= flags;
 
             break;
         case OP_MOV:
-            err = parse_reg(tokens[1], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 8);
-
-            err = parse_reg(tokens[2], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 4);
-
-            err = parse_flags(tokens[3], &flags);
-
-            if (err && strlen(tokens[3]))
-                return err;
-
-            if (flags & (FL_UPDATE | FL_BYTE))
+            if (!parse_reg(tokens[1], &reg)) {
+                msw |= reg;
+            } else {
                 return 1;
+            }
 
-            lsw |= flags;
+            if (!parse_reg(tokens[2], &reg)) {
+                lsw |= reg;
+            } else if (!parse_hex(tokens[2], &hex)) {
+                lsw |= hex;
+                flags |= MF_IMMEDIATE;
+            } else if (!resolve_var(tokens[2], &hex)) {
+                lsw |= hex;
+                flags |= MF_IMMEDIATE;
+            } else {
+                return 1;
+            }
+
+            if (parse_flags(tokens[3], mf_maps, 9, &flags) && strlen(tokens[3])) {
+                return 1;
+            }
+
+            msw |= (flags << 4);
 
             break;
- 
         case OP_LDR:
-        case OP_STR:
-            err = parse_reg(tokens[1], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 8);
-
-            err = parse_reg(tokens[2], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 4);
-
-            err = parse_size(tokens[3], &flags);
-
-            if (err)
-                return err;
-
-            lsw |= flags;
-
-            err = parse_flags(tokens[4], &flags);
-
-            if (err && strlen(tokens[4]))
-                return err;
-
-            if (flags & FL_UPDATE)
+            if (!parse_reg(tokens[1], &reg)) {
+                msw |= reg;
+            } else {
                 return 1;
+            }
 
-            lsw |= flags;
+            if (!parse_reg(tokens[2], &reg)) {
+                lsw |= reg;
+            } else if (!parse_hex(tokens[2], &hex)) {
+                lsw |= hex;
+                flags |= TF_IMMEDIATE_ADDR;
+            } else {
+                return 1;
+            }
+
+            if (!parse_flags(tokens[3], tf_maps, 2, &flags)) {
+                msw |= (flags << 8);
+            } else {
+                return 1;
+            }
 
             break;
-        case OP_LDI:
-            err = parse_reg(tokens[1], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 8);
-
-            err = parse_hex(tokens[2], &hex);
-
-            if (err)
-                err = resolve_var(tokens[2], &hex);
-
-            if (err)
-                return err;
-
-            lsw |= hex;
-
-            err = parse_flags(tokens[3], &flags);
-
-            if (err && strlen(tokens[3]))
-                return err;
-
-            if (flags & (FL_UPDATE | FL_BYTE))
+        case OP_STR:
+            if (!parse_reg(tokens[1], &reg)) {
+                lsw |= reg;
+            } else if (!parse_hex(tokens[1], &hex)) {
+                lsw |= hex;
+                flags |= TF_IMMEDIATE_ADDR;
+            } else {
                 return 1;
+            }
 
-            msw |= flags;
+            if (!parse_reg(tokens[2], &reg)) {
+                msw |= reg;
+            } else if (!parse_hex(tokens[2], &hex)) {
+                msw |= (hex & 0xFF);
+                flags |= TF_IMMEDIATE_VAL;
+            } else {
+                return 1;
+            }
+
+            if (!parse_flags(tokens[3], tf_maps, 2, &flags)) {
+                msw |= (flags << 8);
+            } else {
+                return 1;
+            }
 
             break;
         case OP_ADD:
@@ -340,36 +300,35 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
         case OP_XOR:
         case OP_SHR:
         case OP_SHL:
-            err = parse_reg(tokens[1], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 8);
-
-            err = parse_reg(tokens[2], &reg);
-
-            if (err)
-                return err;
-
-            msw |= (reg << 4);
-
-            err = parse_reg(tokens[3], &reg);
-
-            if (err)
-                return err;
-
-            msw |= reg;
-
-            err = parse_flags(tokens[4], &flags);
-
-            if (err && strlen(tokens[4]))
-                return err;
-
-            if (flags & FL_BYTE)
+            if (!parse_reg(tokens[1], &reg)) {
+                msw |= (reg << 4);
+            } else {
                 return 1;
+            }
 
-            lsw |= flags;
+            if (!parse_reg(tokens[2], &reg)) {
+                msw |= reg;
+            } else {
+                return 1;
+            }
+
+            if (!parse_reg(tokens[3], &reg)) {
+                lsw |= reg;
+            } else if (!parse_hex(tokens[3], &hex)) {
+                lsw |= hex;
+                flags |= AF_IMMEDIATE;
+            } else if (!resolve_var(tokens[3], &hex)) {
+                lsw |= hex;
+                flags |= AF_IMMEDIATE;
+            } else {
+                return 1;
+            }
+
+            if (parse_flags(tokens[4], af_maps, 1, &flags) && strlen(tokens[4])) {
+                return 1;
+            }
+
+            msw |= (flags << 8);
 
             break;
         default:
@@ -546,14 +505,14 @@ int preprocess(char **lines, int line_count)
         if (!is_op(tokens[0])) {
             err = set_var(tokens[0], addr);
             line[0] = ';';
+        } else {
+            addr += 4;
         }
 
         if (err) {
             printf("ERROR: COULD NOT SET VARIABLE '%s'\n", tokens[0]);
             return 1;
         }
-
-        addr += 4;
 
         // printf("LINE: %s\n", line);
 
@@ -590,8 +549,6 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
         if (lines[i][0] == ';' || lines[i][0] == '\0')
             continue;
 
-        addr += 4;
-
         printf("LINE    %2.0d: %s\n", i + 1, lines[i]);
 
         tokens = tokenize_line(lines[i]);
@@ -616,6 +573,7 @@ char* assemble(char **lines, int line_count, int *code_size_ptr) {
         code[j + 3] = (insn);
 
         j += 4;
+        addr += 4;
 
         for (int i = 0; i < TOKENS_PER_LINE; i++)
             free(tokens[i]);

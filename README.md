@@ -4,8 +4,8 @@
 - 16 different opcodes
 - 16 registers with 12 of which are general purpose registers (R0 - RA, BP and SP)
 - Fixed instruction length (4 bytes)
-- Instruction predications with instructions flags IF
-- All instructions can be executed conditionally with instruction flags IF
+- Instruction predicates with instructions flags MF, TF or AF
+- MOV instruction can be executed conditionally with instruction flags IF
 - All arithmetic instructions can optionally set flags register FL
 - Writable program counter register (PC) and flags register FL
 
@@ -14,22 +14,22 @@
 ### Opcodes
 
 ```
-0x0: NOP             (no operation)
-0x1: MOV RX RY       (move register y into register x)
-0x2: LDI RX VVVVH    (load immediate value VVVV to register x)
-0x3: LDR RX RY       (load to register x from memory pointed by register y)
-0x4: STR RX RY       (store register x contents in memory pointed by register y)
-0x5: ADD RX RY RZ
-0x6: SUB RX RY RZ
-0x7: MUL RX RY RZ
-0x8: DIV RX RY RZ
-0x9: IOR RX RY RZ    (inclusive OR)
-0xA: AND RX RY RZ
-0xB: XOR RX RY RZ
-0xC: SHR RX RY RZ
-0xD: SHL RX RY RZ
-0xE: ERR             (invalid instruction that halts the cpu immediatly) 
-0xF: HLT             (halt cpu)
+0x0: NOP         
+0x1: MOV X Y     
+0x2: LDR X Y     
+0x3: STR X Y     
+0x4: ADD X Y Z
+0x5: SUB X Y Z
+0x6: MUL X Y Z
+0x7: DIV X Y Z
+0x8: IOR X Y Z   
+0x9: AND X Y Z
+0xA: XOR X Y Z
+0xB: SHR X Y Z
+0xC: SHL X Y Z
+0xD:          
+0xE:          
+0xF: HLT         
 ```
 
 ### Registers
@@ -46,23 +46,23 @@
 0x8: R8
 0x9: R9
 0xA: RA
-0xB: BP (stack pointer)
-0xC: SP (base pointer)
-0xD: PC (program counter register)
-0xE: IR (instruction register)
-0xF: FL (flags register)
+0xB: BP
+0xC: SP
+0xD: PC
+0xE: LR
+0xF: FL
 ```
  
 ### Instruction representation
 
 #### Special instructions (NOP, HLT)
 
-4 bit sequences (0x0 - 0xF):
+8 nibbles (0x0 - 0xF):
 
 ```MSB -> LSB
 7654 3210
 |||| ||||
-ONNN NNFF
+ONNN NNNN
 ```
 
 - 7: opcode
@@ -71,84 +71,158 @@ ONNN NNFF
 - 4: not set
 - 3: not set
 - 2: not set
-- 1: instruction flags
-- 0: instruction flags
+- 1: not set
+- 0: not set 
 
-#### Load immediate instruction (LDI)
+#### Transport instructions (LDR, STR)
 
-4 bit sequences (0x0 - 0xF):
+8 nibbles (0x0 - 0xF):
+
+- register to register mode (LDR, STR):
 
 ```MSB -> LSB
 7654 3210
 |||| ||||
-OXCF VVVV
+OTNX NNNY
+```
+
+- immediate value or address to register mode (LDR, STR):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OTNX VVVV
+```
+
+- register to immediate address mode (STR):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OTNX AAAA
+```
+
+- immediate value to immediate address mode (STR):
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OTVV AAAA
 ```
 
 - 7: opcode
-- 6: destination register X
-- 5: instruction flags
-- 4: instruction flags
-- 3: value V
-- 2: value V
-- 1: value V
-- 0: value V
+- 6: transport flags
+- 5: not set / immediate
+- 4: destination register / immediate
+- 3: not set / immediate
+- 2: not set / immediate
+- 1: not set / immediate
+- 0: source register x / immediate
 
-#### Transport instructions (MOV, LDR, STR)
+#### Transport flags TF
 
-4 bit sequences (0x0 - 0xF):
+4 bits (0 or 1)
+
+```MSB -> LSB
+3210
+||||
+TFSN
+```
+
+- 3: 0 - to register, 1 - to immediate address
+- 2: 0 - from register, 1 - from immediate value/address
+- 1: value size: 0 - 16-bit WORD, 1 - 8-bit BYTE
+- 0: not set
+
+#### Move instruction (MOV)
+
+8 nibbles (0x0 - 0xF):
+
+- register to register mode
 
 ```MSB -> LSB
 7654 3210
 |||| ||||
-OXYN NNFF
+OMMX NNNY
+```
+
+- immediate value to register mode
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OMMX VVVV
 ```
 
 - 7: opcode
-- 6: destination register X
-- 5: source register Y
-- 4: not set
-- 3: not set
-- 2: not set
-- 1: instruction flags
-- 0: instruction flags
+- 6: move flags
+- 5: move flags
+- 4: destination register x
+- 3: not set / immediate
+- 2: not set / immediate
+- 1: not set / immediate
+- 0: source register y / immediate
 
-#### Arithmetic instructions (ADD, SUB AND, IOR, XOR, SHR, SHL)
+#### Move flags MF
 
-4 bit sequences (0x0 - 0xF):
-
-```MSB -> LSB
-7654 3210
-|||| ||||
-OXYZ NNFF
-```
-
-- 7: opcode
-- 6: destination register X
-- 5: source register Y
-- 4: source register Z
-- 3: not set
-- 2: not set
-- 1: instruction flags
-- 0: instruction flags
-
-### Instruction flags
-
-1 bit sequences (0b0 or 0b1):
+8 bits (0 or 1)
 
 ```MSB -> LSB
 7654 3210
 |||| ||||
-CIUN COSZ
+ICRN COSZ
 ```
 
-- 7: 0 - execute regardless, 1 - execute based on the flag
-- 6: 0 - execute if flag not is set, 1 - execute if flag is set
-- 5: 0 - do not update FL register, 1 - update FL register
-- 4: 0 - operate on WORD (default), 1 - operate on BYTE (used by LDR and STR)
+- 7: 0 - move register, 1 - move immediate
+- 6: 0 - execute regardless, 1 - execute based on the flag
+- 5: 0 - execute if flag not is set, 1 - execute if flag is set
+- 4: 0 - not set
 - 3: 0 - carry flag CF is not set, 1 - is set
 - 2: 0 - overflow flag OF is not set, 1 - is set
 - 1: 0 - sign flag SF is not set, 1 - is set
 - 0: 0 - zero flag ZF is not set, 1 - is set
+
+#### Arithmetic instructions (ADD, SUB AND, IOR, XOR, SHR, SHL)
+
+8 nibbles (0x0 - 0xF):
+
+- register mode:
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OFXY NNNZ
+```
+
+- immediate value mode:
+
+```MSB -> LSB
+7654 3210
+|||| ||||
+OFXY VVVV
+```
+
+- 7: opcode
+- 6: arithmetic flags
+- 5: destination register x
+- 4: source register y
+- 3: not set / immediate
+- 2: not set / immediate
+- 1: not set / immediate
+- 0: source register z / immediate
+
+#### Arithmetic flags AF
+
+```MSB -> LSB
+3210
+||||
+IFNN
+```
+
+- 3: 0 - register mode, 1 - immediate value mode
+- 2: 0 - don't update flags FL, 1 - update flags FL
+- 1: not set
+- 0: not set
 
 #### Conditionals example
 
