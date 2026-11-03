@@ -1,43 +1,55 @@
 #include <stdio.h>
 
+#include "cpu.h"
 #include "hdw.h"
 #include "mem.h"
 
-FILE* connect_disk() {
-    FILE *fptr;
+FILE *head;
 
-    fptr = fopen("machine/disk", "r+b");
+int connect_disk() {
+    head = fopen("machine/disk.img", "r+b");
 
-    if (!fptr) {
+    if (!head) {
         printf("CAN'T OPEN DISK\n");
-        return NULL;
+        return 0;
     }
+
+    printf("DISK SUCCESFULLY CONNECTED\n");
     
-    return fptr;
+    return 1;
 }
 
-void load_from_disk(FILE *fptr) {
-    uint8_t cmd = mem[REG_DISK_CMD];
-    uint8_t data;
+void run_disk() {
+    uint16_t sector = mem[REG_DISK_SEC] | (mem[REG_DISK_SEC + 1] << 8);
 
-    if (cmd == DISK_CMD_IDLE)
-        return;
+    switch (mem[REG_DISK_CMD]) {
+        case DISK_CMD_NONE:
+            return;
+        case DISK_CMD_READ:
+            printf("READING FROM SECTOR %04X\n", sector);
+            mem[REG_DISK_CMD] = DISK_CMD_NONE;
+            mem[REG_DISK_STA] = DISK_STATUS_BUSY;
 
-    fseek(fptr, mem[REG_DISK_SECTOR], SEEK_SET);
+            fseek(head, sector * DISK_SECTOR_SIZE, SEEK_SET);
+            fread(mem + SB_OFFSET, sizeof(uint8_t), DISK_SECTOR_SIZE, head); 
 
-    if (cmd == DISK_CMD_READ) { 
-        mem[REG_DISK_STATUS] = DISK_STATUS_BUSY;
-        fread(&data, sizeof(uint8_t), 1, fptr); 
-        mem[REG_DISK_DATA] = data;
-        mem[REG_DISK_STATUS] = DISK_STATUS_DONE;
-    } else if (cmd == DISK_CMD_WRITE) {
-        mem[REG_DISK_STATUS] = DISK_STATUS_BUSY;
-        data = mem[REG_DISK_DATA];
-        fwrite(&data, sizeof(uint8_t), 1, fptr); 
-        mem[REG_DISK_STATUS] = DISK_STATUS_DONE;
+            mem[REG_DISK_STA] = DISK_STATUS_READY;
+            break;
+        case DISK_CMD_WRITE:
+            printf("WRITING TO SECTOR %04X\n", sector);
+            mem[REG_DISK_CMD] = DISK_CMD_NONE;
+            mem[REG_DISK_STA] = DISK_STATUS_BUSY;
+
+            fseek(head, sector * DISK_SECTOR_SIZE, SEEK_SET);
+            fwrite(mem + SB_OFFSET, sizeof(uint8_t), DISK_SECTOR_SIZE, head); 
+
+            mem[REG_DISK_STA] = DISK_STATUS_READY;
+            break;
+        default:
+            break;
     }
 }
 
-void diconnect_disk(FILE *fptr) {
-    fclose(fptr);
+void disconnect_disk() {
+    fclose(head);
 }

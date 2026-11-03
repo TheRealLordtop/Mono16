@@ -99,6 +99,7 @@ void power_on() {
 void reset_cpu() 
 {
    regs[REG_PC] = FIRMWARE_ROM_OFFSET;
+   printf("PC: %04X\n", regs[REG_PC]);
 }
 
 int exec_on_flags(uint8_t fl) 
@@ -209,14 +210,10 @@ int run_cpu(int cpu_status)
     if (cpu_status == CPU_HALTED)
         return cpu_status;
 
-    // handle_int();
-
     insn |= (mem[regs[REG_PC] + 0] << 24);
     insn |= (mem[regs[REG_PC] + 1] << 16);
     insn |= (mem[regs[REG_PC] + 2] <<  8);
     insn |=  mem[regs[REG_PC] + 3];
-
-    // printf("INSTRUCTION: %08X\n", insn);
 
     msw = ((insn & 0xFFFF0000) >> 16);
     lsw =  (insn & 0x0000FFFF);
@@ -429,6 +426,10 @@ int run_cpu(int cpu_status)
             cpu_status = CPU_INVALID_INSN;
 
             break;
+    }
+
+    if (cpu_status == CPU_INVALID_INSN) {
+        printf("INSN: %08X PC: %04X\n", insn, regs[REG_PC]);
     }
 
     // dump_regs();

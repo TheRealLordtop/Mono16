@@ -8,8 +8,9 @@
 #include "kbd.h"
 #include "raylib.h"
 
+int scale = 2;
+
 int main(int argc, char **argv) {
-    FILE *disk;
     int err = 0;
     int cpu_status;
 
@@ -19,15 +20,17 @@ int main(int argc, char **argv) {
     power_on();
     reset_cpu();
 
+    connect_disk();
+
     SetTraceLogLevel(LOG_NONE); 
 
     // SetTargetFPS(360); 
 
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "EMULATOR");
+    InitWindow(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale, "EMULATOR");
 
     Font font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
 
-    RenderTexture2D target = LoadRenderTexture(SCREEN_WIDTH, SCREEN_HEIGHT);
+    RenderTexture2D target = LoadRenderTexture(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale);
 
     printf("RUNNING\n");
 
@@ -36,11 +39,13 @@ int main(int argc, char **argv) {
 
         cpu_status = run_cpu(cpu_status);
 
+        run_disk();
+
         /*
 
         printf("\nMEMORY DUMP:\n");
 
-        dump_mem(0xFF8C, 4);
+        dump_mem(0xFE50, 8);
 
         printf("\nREGISTER DUMP:\n");
 
@@ -51,21 +56,21 @@ int main(int argc, char **argv) {
         if (cpu_status == CPU_INVALID_INSN) {
             printf("INVALID INSTRUCTION\n");
             ClearBackground(BLACK);
-            usleep(3000000);
+            usleep(1000000);
             reset_cpu();
             cpu_status = CPU_RUNNING;
         }
 
-        // usleep(1000);
+        // usleep(100);
 
         BeginTextureMode(target);
-            run_gpu(font);
+            run_gpu(font, scale);
         EndTextureMode();
         
         BeginDrawing();
             DrawTexturePro(target.texture, 
                 (Rectangle){0, 0, target.texture.width, -target.texture.height},
-                (Rectangle){0, 0, SCREEN_WIDTH, SCREEN_HEIGHT},
+                (Rectangle){0, 0, SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale},
                 (Vector2){0, 0}, 0.0f, WHITE
             );
 
@@ -74,15 +79,13 @@ int main(int argc, char **argv) {
 
     printf("\nMEMORY DUMP:\n");
 
-    dump_mem(0xF4A0, 16);
+    dump_mem(0xEFF0, 16);
 
-    dump_mem(0xFE45, 16);
-
-    dump_mem(0xFF00, 255);
-    
     printf("\nREGISTER DUMP:\n");
 
     dump_regs();
+
+    disconnect_disk();
 
     UnloadFont(font);
 

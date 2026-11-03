@@ -71,6 +71,8 @@
 
 // MMIO Registers
 
+#define SB_OFFSET   0xF2A0
+
 #define FB_OFFSET   0xF4A0
 #define MMIO_OFFSET 0xFE00
 
@@ -84,12 +86,12 @@
 #define REG_KBD_STATUS  0xFE45
 #define REG_KBD_CODE    0xFE46
 
-#define REG_DISK_CTRL     0xFE50
-#define REG_DISK_CMD      0xFE51
-#define REG_DISK_STATUS   0xFE52
-#define REG_DISK_SECTOR   0xFE53
-#define REG_DISK_NSECTORS 0xFE55
-#define REG_DISK_DATA     0xFE57
+
+#define DISK_OFFSET  0xFE50
+#define REG_DISK_CTL 0xFE50
+#define REG_DISK_CMD 0xFE51
+#define REG_DISK_STA 0xFE52
+#define REG_DISK_SEC 0xFE53
 
 #define FIRMWARE_ROM_OFFSET 0xFF00
 
@@ -100,17 +102,14 @@
 
 #define KBD_STATUS_PRESSED  0b00000001
 
-#define DISK_BLK_SIZE  512
+#define DISK_SECTOR_SIZE  512
 
-#define DISK_STATUS_READY 0x00
-#define DISK_STATUS_BUSY  0x01
-#define DISK_STATUS_DONE  0x02
+#define DISK_STATUS_READY  0x00
+#define DISK_STATUS_BUSY   0x01
 
-#define DISK_CMD_IDLE  0x01
+#define DISK_CMD_NONE  0x00
 #define DISK_CMD_READ  0x01
 #define DISK_CMD_WRITE 0x02
-
-
 
 #endif
 

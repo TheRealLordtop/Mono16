@@ -2,6 +2,8 @@
 
 #include "mem.h"
 
-FILE* connect_disk();
+void connect_disk();
 
-void diconnect_disk(FILE *fptr);
+void run_disk();
+
+void disconnect_disk();

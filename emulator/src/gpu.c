@@ -27,6 +27,7 @@ color_map_t color_maps[] = {
     (color_map_t) {0b1111, 0xFFFFFFFF}
 };
 
+
 Color lookup_color(uint8_t nibble) {
     for (int i = 0; i < 16; i++) {
         if (nibble == color_maps[i].color_4) {
@@ -37,12 +38,7 @@ Color lookup_color(uint8_t nibble) {
     return WHITE;
 }
 
-void put_tile(Font font) {
-    DrawRectangle(mem[REG_GPU_TILE_COL] * TILE_SIZE, mem[REG_GPU_TILE_ROW] * TILE_SIZE, TILE_SIZE, TILE_SIZE, lookup_color(mem[REG_GPU_TILE_COLOR]));
-    DrawTextCodepoint(font, (uint8_t) mem[REG_GPU_TILE_CODE], (Vector2) {mem[REG_GPU_TILE_COL] * TILE_SIZE, mem[REG_GPU_TILE_ROW] * TILE_SIZE}, TILE_SIZE, lookup_color(mem[REG_GPU_TILE_COLOR] >> 4));
-}
-
-void poll_fb(Font font) {
+void poll_fb(Font font, int scale) {
     uint16_t word = 0x0000;
     uint16_t addr = 0x0000;
 
@@ -50,13 +46,14 @@ void poll_fb(Font font) {
         for (int c = 0; c < TILE_COLS; c++) {     
             addr = FB_OFFSET + (c + TILE_COLS * r) * 2;
             word = (mem[addr + 1] << 8) | mem[addr];
-            DrawRectangle(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE, lookup_color((word >> 8) & 0xF));
-            DrawTextCodepoint(font, (uint8_t) word, (Vector2) {c * TILE_SIZE, r * TILE_SIZE}, TILE_SIZE, lookup_color(word >> 12));
+
+            DrawRectangle(c * TILE_SIZE * scale, r * TILE_SIZE * scale, TILE_SIZE * scale, TILE_SIZE * scale, lookup_color((word >> 8) & 0xF));
+            DrawTextCodepoint(font, (uint8_t) word, (Vector2) {c * TILE_SIZE * scale, r * TILE_SIZE * scale}, TILE_SIZE * scale, lookup_color(word >> 12));
         }
     }
 }
 
-void run_gpu(Font font) 
+void run_gpu(Font font, int scale) 
 {
     if ((mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE) && !(mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ACTION))
         return;
@@ -64,12 +61,12 @@ void run_gpu(Font font)
     if ((mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE) && (mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ACTION)) {
         mem[REG_GPU_CTRL] &= ~(GPU_CTRL_TRIGGER_ACTION);
 
-        poll_fb(font);
+        poll_fb(font, scale);
 
         return;
     }
 
     if (!(mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE)) {
-        poll_fb(font);
+        poll_fb(font, scale);
     }
 }
