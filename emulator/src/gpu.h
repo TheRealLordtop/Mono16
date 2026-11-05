@@ -12,8 +12,10 @@
 #define TILE_COLS 40
 #define TILE_SIZE 16
 
-void poll_fb(Font font, int scale);
+void gpu_init(int user_scale);
 
-void run_gpu(Font font, int scale);
+void gpu_run();
+
+void gpu_off();
 
 #endif

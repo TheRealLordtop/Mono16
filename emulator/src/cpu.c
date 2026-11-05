@@ -10,7 +10,7 @@
 #include "mem.h"
 
 uint8_t mem[MEM_SIZE];
-uint16_t regs[16] = {0};
+uint16_t regs[16];
 
 void dump_regs() {
     for (int i = 0; i < 16; i++) {
@@ -45,7 +45,8 @@ void dump_mem(int offset, int nbytes) {
     printf("\n");
 }
 
-int load_to_mem(uint8_t *mem, char *path, int offset) {
+int load_to_mem(char *path, int offset) 
+{
     FILE *fptr;
     char *data;
     long nread;
@@ -93,13 +94,14 @@ void power_on() {
     for (int i = 0; i < MMIO_OFFSET; i++)
         mem[i] = rand() & 0xFF;
 
-    load_to_mem(mem, "machine/firmware.rom", FIRMWARE_ROM_OFFSET);
+    load_to_mem("machine/firmware.rom", FIRMWARE_ROM_OFFSET);
+    printf("FIRMWARE ROM MAPPED\n");
 }
 
-void reset_cpu() 
+void cpu_reset() 
 {
-   regs[REG_PC] = FIRMWARE_ROM_OFFSET;
-   printf("PC: %04X\n", regs[REG_PC]);
+    regs[REG_PC] = FIRMWARE_ROM_OFFSET;
+    printf("CPU RESET\n");
 }
 
 int exec_on_flags(uint8_t fl) 
@@ -153,286 +155,235 @@ void update_flags(uint32_t res, uint16_t op1, uint16_t op2)
         regs[REG_FL] |= FL_ZF;
 }
 
-/*
-void handle_int() {
-    uint8_t dev_flag;
-    uint8_t status = mem[REG_INT_DEV_STATUS];
-
-    if (!status) 
-        return;
-
-    for (dev_flag = 0x80; dev_flag && !(status & dev_flag); dev_flag >>= 1);
-
-    if (!(mem[REG_INT_DEV_CTRL]) || !(dev_flag & mem[REG_INT_DEV_CONF])) {
-        mem[REG_INT_DEV_STATUS] = 0;
-        return;
-    }
-
-    mem[REG_INT_DEV_STATUS] = 0;
-    mem[REG_INT_DEV_CTRL] = 0;
-    mem[REG_INT_DEV_RET] = regs[REG_PC];
-
-    switch (dev_flag) {
-        case INT_DEV_0:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_0];
-            break;
-        case INT_DEV_1:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_1];
-            break;
-        case INT_DEV_2:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_2];
-            break;
-        case INT_DEV_3:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_3];
-            break;
-        case INT_DEV_4:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_4];
-            break;
-        case INT_DEV_5:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_5];
-            break;
-        case INT_DEV_6:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_6];
-            break;
-        case INT_DEV_7:
-            regs[REG_PC] = mem[REG_INT_DEV_VEC_7];
-            break;
-    } 
-}
-*/
-
-int run_cpu(int cpu_status) 
+int cpu_run() 
 {
-    uint32_t insn = 0x00000000;
+    int cpu_status;
+    uint32_t insn;
     uint16_t msw, lsw, op, val, addr;
     uint8_t  rx, ry, rz, fl;
 
-    if (cpu_status == CPU_HALTED)
-        return cpu_status;
-
-    insn |= (mem[regs[REG_PC] + 0] << 24);
-    insn |= (mem[regs[REG_PC] + 1] << 16);
-    insn |= (mem[regs[REG_PC] + 2] <<  8);
-    insn |=  mem[regs[REG_PC] + 3];
-
-    msw = ((insn & 0xFFFF0000) >> 16);
-    lsw =  (insn & 0x0000FFFF);
-    op =    msw & 0xF000;
-
-    if (op == OP_MOV) {
-        fl = (msw & 0x0FF0) >> 4;
-        rx =  msw & 0x000F;
-        ry =  lsw & 0x000F;
-    } else if (op == OP_LDR || op == OP_STR) {
-        fl = (msw & 0x0F00) >> 8;
-        rx =  msw & 0x000F;
-        ry =  lsw & 0x000F;
-    } else if (op >= OP_ADD && op <= OP_SHL) {
-        fl = (msw & 0x0F00) >> 8;
-        rx = (msw & 0x00F0) >> 4;
-        ry =  msw & 0x000F;
-        rz =  lsw & 0x000F;
-    }
-
-    regs[REG_PC] += 4;
-
-    switch (op) {
-        case OP_NOP:
-
-            break;
-        case OP_MOV:
-            if (fl & MF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[ry];
-            }
-
-            if (exec_on_flags(fl))
-                regs[rx] = val;
-
-            break;
-        case OP_LDR:
-            if (fl & TF_IMMEDIATE_ADDR) {
-                addr = lsw;
-            } else {
-                addr = regs[ry];
-            }
-
-            if (fl & TF_BYTE) {
-                regs[rx]  =  mem[addr];
-            } else {
-                regs[rx]  = (mem[addr + 1] << 8);
-                regs[rx] |=  mem[addr];
-            }
-
-            break;
-        case OP_STR:
-            if (fl & TF_IMMEDIATE_ADDR) {
-                addr = lsw;
-            } else {
-                addr = regs[ry];
-            }
-
-            if (fl & TF_IMMEDIATE_VAL) {
-                val = msw & 0x00FF;
-            } else {
-                val = regs[rx];
-            }
-
-            if (fl & TF_BYTE) {
-                mem[addr] = val;
-            } else {
-                mem[addr] = val;
-                mem[addr + 1] = (val >> 8);
-            }
-
-            break;
-        case OP_ADD:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] + val;
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] + val, regs[ry], val);    
-
-            break;
-        case OP_SUB:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] - val;
-
-            if (fl & AF_UPDATE_FL) {
-                update_flags((uint32_t) regs[ry] - val, regs[ry], val);    
-            }
-
-            break;
-        case OP_MUL:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] * val;
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] * val, regs[ry], val);    
-
-            break;
-        case OP_DIV:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-
-            if (!val) {
+    cpu_status = CPU_RUNNING;
+ 
+    while (cpu_status == CPU_RUNNING) {
+        insn  = (mem[regs[REG_PC] + 0] << 24);
+        insn |= (mem[regs[REG_PC] + 1] << 16);
+        insn |= (mem[regs[REG_PC] + 2] <<  8);
+        insn |=  mem[regs[REG_PC] + 3];
+     
+        msw = ((insn & 0xFFFF0000) >> 16);
+        lsw =  (insn & 0x0000FFFF);
+        op =    msw & 0xF000;
+     
+        if (op == OP_MOV) {
+            fl = (msw & 0x0FF0) >> 4;
+            rx =  msw & 0x000F;
+            ry =  lsw & 0x000F;
+        } else if (op == OP_LDR || op == OP_STR) {
+            fl = (msw & 0x0F00) >> 8;
+            rx =  msw & 0x000F;
+            ry =  lsw & 0x000F;
+        } else if (op >= OP_ADD && op <= OP_SHL) {
+            fl = (msw & 0x0F00) >> 8;
+            rx = (msw & 0x00F0) >> 4;
+            ry =  msw & 0x000F;
+            rz =  lsw & 0x000F;
+        }
+     
+        regs[REG_PC] += 4;
+     
+        switch (op) {
+            case OP_NOP:
+     
+                break;
+            case OP_MOV:
+                if (fl & MF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[ry];
+                }
+     
+                if (exec_on_flags(fl))
+                    regs[rx] = val;
+     
+                break;
+            case OP_LDR:
+                if (fl & TF_IMMEDIATE_ADDR) {
+                    addr = lsw;
+                } else {
+                    addr = regs[ry];
+                }
+     
+                if (fl & TF_BYTE) {
+                    regs[rx]  =  mem[addr];
+                } else {
+                    regs[rx]  = (mem[addr + 1] << 8);
+                    regs[rx] |=  mem[addr];
+                }
+     
+                break;
+            case OP_STR:
+                if (fl & TF_IMMEDIATE_ADDR) {
+                    addr = lsw;
+                } else {
+                    addr = regs[ry];
+                }
+     
+                if (fl & TF_IMMEDIATE_VAL) {
+                    val = msw & 0x00FF;
+                } else {
+                    val = regs[rx];
+                }
+     
+                if (fl & TF_BYTE) {
+                    mem[addr] = val;
+                } else {
+                    mem[addr] = val;
+                    mem[addr + 1] = (val >> 8);
+                }
+     
+                break;
+            case OP_ADD:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] + val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] + val, regs[ry], val);    
+     
+                break;
+            case OP_SUB:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] - val;
+     
+                if (fl & AF_UPDATE_FL) {
+                    update_flags((uint32_t) regs[ry] - val, regs[ry], val);    
+                }
+     
+                break;
+            case OP_MUL:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] * val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] * val, regs[ry], val);    
+     
+                break;
+            case OP_DIV:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+     
+                if (!val) {
+                    cpu_status = CPU_INVALID_INSN;
+                    break;
+                }
+     
+                regs[rx] = regs[ry] / val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] / val, regs[ry], val);    
+     
+     
+                break;
+            case OP_IOR:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] | val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] | val, regs[ry], val);    
+     
+                break;
+            case OP_AND:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] & val;
+     
+                if (fl & AF_UPDATE_FL) {
+                    update_flags((uint32_t) regs[ry] & val, regs[ry], val);    
+                }
+     
+                break;
+            case OP_XOR:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] ^ val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] ^ val, regs[ry], val);    
+     
+                break;
+            case OP_SHR:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] >> val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] >> val, regs[ry], val);    
+                
+                break;
+            case OP_SHL:
+                if (fl & AF_IMMEDIATE) {
+                    val = lsw;
+                } else {
+                    val = regs[rz];
+                }
+     
+                regs[rx] = regs[ry] << val;
+     
+                if (fl & AF_UPDATE_FL)
+                    update_flags((uint32_t) regs[ry] << val, regs[ry], val);    
+     
+                break;
+            case OP_HLT:
+                cpu_status = CPU_HALTED;
+     
+                break;
+            default:
                 cpu_status = CPU_INVALID_INSN;
+     
                 break;
             }
 
-            regs[rx] = regs[ry] / val;
+            // dump_mem(0xFE00, 256);
 
-            if (!val) {
-                cpu_status = CPU_INVALID_INSN;
-                break;
-            }
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] / val, regs[ry], val);    
-
-
-            break;
-        case OP_IOR:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] | val;
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] | val, regs[ry], val);    
-
-            break;
-        case OP_AND:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] & val;
-
-            if (fl & AF_UPDATE_FL) {
-                update_flags((uint32_t) regs[ry] & val, regs[ry], val);    
-            }
-
-            break;
-        case OP_XOR:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] ^ val;
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] ^ val, regs[ry], val);    
-
-            break;
-        case OP_SHR:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] >> val;
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] >> val, regs[ry], val);    
-            
-            break;
-        case OP_SHL:
-            if (fl & AF_IMMEDIATE) {
-                val = lsw;
-            } else {
-                val = regs[rz];
-            }
-
-            regs[rx] = regs[ry] << val;
-
-            if (fl & AF_UPDATE_FL)
-                update_flags((uint32_t) regs[ry] << val, regs[ry], val);    
-
-            break;
-        case OP_HLT:
-            cpu_status = CPU_HALTED;
-
-            break;
-        default:
-            cpu_status = CPU_INVALID_INSN;
-
-            break;
-    }
-
-    if (cpu_status == CPU_INVALID_INSN) {
-        printf("INSN: %08X PC: %04X\n", insn, regs[REG_PC]);
-    }
-
-    // dump_regs();
+            //printf("PC:   %04X\n", regs[REG_PC]);
+            //printf("INSN: %08X\n\n", insn);
+            usleep(10);
+        }
 
     return cpu_status;
 }

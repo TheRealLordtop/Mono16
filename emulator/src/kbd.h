@@ -5,6 +5,6 @@
 #include "mem.h"
 #include "raylib.h"
 
-void send_key();
+void kbd_run();
 
 #endif

@@ -16,14 +16,12 @@ void dump_regs();
 
 void dump_mem(int offset, int nbytes);
 
-int load_to_mem(uint8_t *mem, char *path, int offset);
+int load_to_mem(char *path, int offset);
 
 void power_on();
 
-void reset_cpu();
+void cpu_reset();
 
-int run_cpu(int cpu_status);
-
-int load_prog(char *path, int nbytes);
+int cpu_run();
 
 #endif

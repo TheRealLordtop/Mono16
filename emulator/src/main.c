@@ -1,96 +1,49 @@
+#include <pthread.h>
 #include <stdio.h>
 #include <time.h>
 
 #include "cpu.h"
-#include "disk.h"
-#include "hdw.h"
+#include "dsk.h"
 #include "gpu.h"
 #include "kbd.h"
-#include "raylib.h"
 
-int scale = 2;
+void* cpu_thread_run(void *arg) {
+    printf("CPU_STATUS: %d", cpu_run());
+}
+
+void* kbd_thread_run(void *arg) {
+    kbd_run();
+}
+
+void* dsk_thread_run(void *arg) {
+    dsk_run();
+}
 
 int main(int argc, char **argv) {
-    int err = 0;
-    int cpu_status;
+    pthread_t cpu_thread, kbd_thread, dsk_thread;
 
     srand(time(NULL));
 
-    err = printf("POWER ON\n");
+    printf("POWER ON\n");
+
     power_on();
-    reset_cpu();
+    gpu_init(2);
+    cpu_reset();
+    dsk_init();
 
-    connect_disk();
+    pthread_create(&cpu_thread, NULL, cpu_thread_run, NULL); 
+    pthread_create(&dsk_thread, NULL, dsk_thread_run, NULL); 
+    pthread_create(&kbd_thread, NULL, kbd_thread_run, NULL); 
 
-    SetTraceLogLevel(LOG_NONE); 
+    gpu_run();
 
-    // SetTargetFPS(360); 
+    pthread_join(kbd_thread, NULL); 
+    pthread_join(dsk_thread, NULL); 
+    pthread_join(cpu_thread, NULL);
 
-    InitWindow(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale, "EMULATOR");
+    dsk_off();
 
-    Font font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
 
-    RenderTexture2D target = LoadRenderTexture(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale);
-
-    printf("RUNNING\n");
-
-    while (!WindowShouldClose()) {
-        send_key();
-
-        cpu_status = run_cpu(cpu_status);
-
-        run_disk();
-
-        /*
-
-        printf("\nMEMORY DUMP:\n");
-
-        dump_mem(0xFE50, 8);
-
-        printf("\nREGISTER DUMP:\n");
-
-        dump_regs();
-
-        */
-        
-        if (cpu_status == CPU_INVALID_INSN) {
-            printf("INVALID INSTRUCTION\n");
-            ClearBackground(BLACK);
-            usleep(1000000);
-            reset_cpu();
-            cpu_status = CPU_RUNNING;
-        }
-
-        // usleep(100);
-
-        BeginTextureMode(target);
-            run_gpu(font, scale);
-        EndTextureMode();
-        
-        BeginDrawing();
-            DrawTexturePro(target.texture, 
-                (Rectangle){0, 0, target.texture.width, -target.texture.height},
-                (Rectangle){0, 0, SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale},
-                (Vector2){0, 0}, 0.0f, WHITE
-            );
-
-        EndDrawing();
-    }
-
-    printf("\nMEMORY DUMP:\n");
-
-    dump_mem(0xEFF0, 16);
-
-    printf("\nREGISTER DUMP:\n");
-
-    dump_regs();
-
-    disconnect_disk();
-
-    UnloadFont(font);
-
-    CloseWindow();
- 
     return 0;
 }
 
