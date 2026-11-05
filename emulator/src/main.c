@@ -1,14 +1,15 @@
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
 #include "cpu.h"
 #include "dsk.h"
-#include "gpu.h"
+#include "vdc.h"
 #include "kbd.h"
 
 void* cpu_thread_run(void *arg) {
-    printf("CPU_STATUS: %d", cpu_run());
+    cpu_run();
 }
 
 void* kbd_thread_run(void *arg) {
@@ -26,16 +27,16 @@ int main(int argc, char **argv) {
 
     printf("POWER ON\n");
 
-    power_on();
-    gpu_init(2);
+    mem_reset();
     cpu_reset();
+    vdc_init(3);
     dsk_init();
 
     pthread_create(&cpu_thread, NULL, cpu_thread_run, NULL); 
     pthread_create(&dsk_thread, NULL, dsk_thread_run, NULL); 
     pthread_create(&kbd_thread, NULL, kbd_thread_run, NULL); 
 
-    gpu_run();
+    vdc_run();
 
     pthread_join(kbd_thread, NULL); 
     pthread_join(dsk_thread, NULL); 

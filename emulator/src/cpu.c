@@ -1,18 +1,15 @@
 #include <stdio.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "cpu.h"
-#include "hdw.h"
 #include "mem.h"
 
-uint8_t mem[MEM_SIZE];
 uint16_t regs[16];
 
-void dump_regs() {
+void cpu_dump() {
     for (int i = 0; i < 16; i++) {
         if (i >= REG_R0 && i <= REG_RA)
             printf("R%01X: %04X\n", i, regs[i]);
@@ -34,74 +31,10 @@ void dump_regs() {
     }
 }
 
-void dump_mem(int offset, int nbytes) {
-    for (uint16_t i = offset; i < offset + nbytes; i++) {
-        if ((i - offset) % 32 == 0)
-            printf("\n%04X: ", i);
-
-        printf("%02X ", mem[i]);
-    }
-
-    printf("\n");
-}
-
-int load_to_mem(char *path, int offset) 
-{
-    FILE *fptr;
-    char *data;
-    long nread;
-    long prog_size;
-
-    fptr = fopen(path, "r");
-
-    if (!fptr) {
-        printf("CAN'T OPEN FILE %s\n", path);
-        return 1;
-    }
-
-    fseek(fptr, 0L, SEEK_END);
-    prog_size = ftell(fptr);
-
-    if (prog_size > MEM_SIZE) {
-        printf("PROGRAM SIZE EXCEEDS MEMORY SIZE");
-        return 1;
-    }
-
-    rewind(fptr);
-
-    data = calloc(prog_size, sizeof(char));
-    
-    if (!data)
-        return 1;
-
-    nread = fread(data, sizeof(char), prog_size, fptr); 
-
-    if (nread != prog_size) {
-        printf("FAILURE READING FILE: NOT ENOUGH BYTES\n");
-        return 1;
-    }
-
-    memcpy(mem + offset, data, prog_size);
-
-    free(data);
-
-    fclose(fptr);
-    
-    return 0;
-}
-
-void power_on() {
-    for (int i = 0; i < MMIO_OFFSET; i++)
-        mem[i] = rand() & 0xFF;
-
-    load_to_mem("machine/firmware.rom", FIRMWARE_ROM_OFFSET);
-    printf("FIRMWARE ROM MAPPED\n");
-}
-
 void cpu_reset() 
 {
     regs[REG_PC] = FIRMWARE_ROM_OFFSET;
-    printf("CPU RESET\n");
+    printf("CPU: RESET\n");
 }
 
 int exec_on_flags(uint8_t fl) 
@@ -155,7 +88,7 @@ void update_flags(uint32_t res, uint16_t op1, uint16_t op2)
         regs[REG_FL] |= FL_ZF;
 }
 
-int cpu_run() 
+void cpu_run() 
 {
     int cpu_status;
     uint32_t insn;
@@ -289,9 +222,8 @@ int cpu_run()
                     val = regs[rz];
                 }
      
-     
                 if (!val) {
-                    cpu_status = CPU_INVALID_INSN;
+                    cpu_status = CPU_ERROR;
                     break;
                 }
      
@@ -299,7 +231,6 @@ int cpu_run()
      
                 if (fl & AF_UPDATE_FL)
                     update_flags((uint32_t) regs[ry] / val, regs[ry], val);    
-     
      
                 break;
             case OP_IOR:
@@ -370,20 +301,16 @@ int cpu_run()
                 break;
             case OP_HLT:
                 cpu_status = CPU_HALTED;
+                printf("CPU: HALT AT %04X\n", regs[REG_PC]);
      
                 break;
             default:
-                cpu_status = CPU_INVALID_INSN;
+                cpu_status = CPU_ERROR;
+                printf("CPU: INVALID INSTRUCTION %08X AT %04X\n", insn, regs[REG_PC]);
      
                 break;
             }
 
-            // dump_mem(0xFE00, 256);
-
-            //printf("PC:   %04X\n", regs[REG_PC]);
-            //printf("INSN: %08X\n\n", insn);
             usleep(10);
         }
-
-    return cpu_status;
 }

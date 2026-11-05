@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "hdw.h"
+#include "cpu.h"
 
 #define TOKENS_PER_LINE  6
 #define KEYWORD_SIZE    16

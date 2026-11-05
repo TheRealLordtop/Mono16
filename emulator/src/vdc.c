@@ -1,5 +1,7 @@
-#include "hdw.h"
-#include "gpu.h"
+#include <stdio.h>
+#include <string.h>
+
+#include "vdc.h"
 #include "mem.h"
 #include "cpu.h"
 #include "raylib.h"
@@ -33,20 +35,49 @@ RenderTexture2D target;
 Font font;
 int scale;
 
-void init_colors() {
-    for (int i = 0; i < 16; i++)
-        colors[i] = GetColor(color_map[i].color_32);
+void render_tile(int c, int r, Color bg, Color fg, uint8_t code) {
+    uint64_t bitmap = 0;
+    uint64_t mask = (1UL << 63);
+    Color clr;
+
+    memcpy(&bitmap, mem + BITMAP_OFFSET + 8 * code, 8);
+
+    for (int y = 7; y >= 0; y--) {
+        for (int x = 0; x < 8; x++) {     
+            if (bitmap & mask)
+                clr = fg;
+            else
+                clr = bg;
+
+            DrawRectangle(
+                (c * TILE_SIZE * scale + x * scale * 2), 
+                (r * TILE_SIZE * scale + y * scale * 2), 
+                scale * 2, 
+                scale * 2, 
+                clr
+            ); 
+
+            mask >>= 1;
+        }
+    }
 }
 
-void display_fb() {
+void vdc_display() 
+{
     uint16_t word = 0x0000;
     uint16_t addr = 0x0000;
 
     for (int r = 0; r < TILE_ROWS; r++) {
         for (int c = 0; c < TILE_COLS; c++) {     
-            addr = FB_OFFSET + (c + TILE_COLS * r) * 2;
+            addr = FRAMEBUFFER_OFFSET + (c + TILE_COLS * r) * 2;
             word = (mem[addr + 1] << 8) | mem[addr];
-
+            render_tile(
+                    c, r, 
+                    colors[(word >> 8) & 0xF], 
+                    colors[word >> 12], 
+                    (uint8_t) word
+            );
+            /*
             DrawRectangle(
                 c * TILE_SIZE * scale, 
                 r * TILE_SIZE * scale, 
@@ -61,45 +92,30 @@ void display_fb() {
                     TILE_SIZE * scale, 
                     colors[word >> 12]
             );
+            */
         }
     }
 }
 
-void gpu_init(int user_scale) {
+void vdc_init(int user_scale) {
     scale = user_scale;
-    init_colors();
+
+    for (int i = 0; i < 16; i++)
+        colors[i] = GetColor(color_map[i].color_32);
+
     SetTraceLogLevel(LOG_NONE); 
 
     SetTargetFPS(60); 
     InitWindow(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale, "EMULATOR");
-
-    font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
-    target = LoadRenderTexture(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale);
+    // font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
 }
 
-void gpu_run() {
+void vdc_run() {
     while (!WindowShouldClose()) {
-        // BeginTextureMode(target);
-
-            //display_fb();
-          //  if (!(mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE)) {
-          //    display_fb();
-          //} else if ((mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ENABLE) && (mem[REG_GPU_CTRL] & GPU_CTRL_TRIGGER_ACTION)) {
-          //    mem[REG_GPU_CTRL] &= ~(GPU_CTRL_TRIGGER_ACTION);
-
-          //    display_fb();
-          //}
-        // EndTextureMode();
-        
         BeginDrawing();
             ClearBackground(BLACK);
 
-            display_fb();
-            /*DrawTexturePro(target.texture, 
-                (Rectangle){0, 0, target.texture.width, -target.texture.height},
-                (Rectangle){0, 0, SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale},
-                (Vector2){0, 0}, 0.0f, WHITE
-            );*/
+            vdc_display();
         EndDrawing();
     }
 
@@ -109,12 +125,10 @@ void gpu_run() {
 
     printf("\nMEMORY DUMP:\n");
 
-    dump_mem(0xF000, 512);
-    dump_mem(0xF2A0, 512);
-    dump_mem(0xFE00, 256);
+    mem_dump(0xD000, 8);
 
     printf("\nREGISTER DUMP:\n");
 
-    dump_regs();
+    cpu_dump();
  
 }

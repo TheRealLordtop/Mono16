@@ -1,115 +1,19 @@
 #ifndef HARDWARE_H
 #define HARDWARE_H
 
-#define MEM_SIZE (1 << 16)
-
-// Opcodes
-
-#define OP_NOP 0x0000
-#define OP_MOV 0x1000
-#define OP_LDR 0x2000
-#define OP_STR 0x3000
-#define OP_ADD 0x4000
-#define OP_SUB 0x5000
-#define OP_MUL 0x6000
-#define OP_DIV 0x7000
-#define OP_IOR 0x8000
-#define OP_AND 0x9000
-#define OP_XOR 0xA000
-#define OP_SHR 0xB000
-#define OP_SHL 0xC000
-#define OP_ER1 0xD000
-#define OP_ER2 0xE000
-#define OP_HLT 0xF000
-
-// Registers
-
-#define REG_R0 0x0
-#define REG_R1 0x1
-#define REG_R2 0x2
-#define REG_R3 0x3
-#define REG_R4 0x4
-#define REG_R5 0x5
-#define REG_R6 0x6
-#define REG_R7 0x7
-#define REG_R8 0x8
-#define REG_R9 0x9
-#define REG_RA 0xA
-#define REG_BP 0xB
-#define REG_SP 0xC
-#define REG_PC 0xD
-#define REG_LR 0xE
-#define REG_FL 0xF
-
-// Flags
-
-#define FL_CF        0b00001000
-#define FL_OF        0b00000100
-#define FL_SF        0b00000010
-#define FL_ZF        0b00000001
-
-#define TF_IMMEDIATE_ADDR 0b1000
-#define TF_IMMEDIATE_VAL  0b0100
-#define TF_BYTE           0b0010
-
-#define MF_IMMEDIATE 0b10000000
-#define MF_COND      0b01000000
-#define MF_IS_SET    0b00100000
-#define MF_CF        0b00001000
-#define MF_OF        0b00000100
-#define MF_SF        0b00000010
-#define MF_ZF        0b00000001
-
-#define AF_IMMEDIATE 0b1000
-#define AF_UPDATE_FL 0b0100
-
-// CPU states
-
-#define CPU_RUNNING 0
-#define CPU_HALTED 1
-#define CPU_INVALID_INSN 2
-
 // MMIO Registers
-
-#define SB_OFFSET   0xF2A0
-
-#define FB_OFFSET   0xF4A0
-#define MMIO_OFFSET 0xFE00
-
 #define REG_GPU_CTRL       0xFE00
 #define REG_GPU_TILE_ROW   0xFE01
 #define REG_GPU_TILE_COL   0xFE02
 #define REG_GPU_TILE_COLOR 0xFE03
 #define REG_GPU_TILE_CODE  0xFE05
 
-#define REG_KBD_CTRL    0xFE44
-#define REG_KBD_STATUS  0xFE45
-#define REG_KBD_CODE    0xFE46
-
-
-#define DISK_OFFSET  0xFE50
-#define REG_DISK_CTL 0xFE50
-#define REG_DISK_CMD 0xFE51
-#define REG_DISK_STA 0xFE52
-#define REG_DISK_SEC 0xFE53
-
-#define FIRMWARE_ROM_OFFSET 0xFF00
 
 // MMIO Register flags
 
 #define GPU_CTRL_TRIGGER_ENABLE    0b00000010
 #define GPU_CTRL_TRIGGER_ACTION    0b00000001
 
-#define KBD_STATUS_PRESSED  0b00000001
-
-#define DISK_SECTOR_SIZE  512
-
-#define DISK_STATUS_READY  0x00
-#define DISK_STATUS_BUSY   0x01
-
-#define DISK_CMD_NONE  0x00
-#define DISK_CMD_READ  0x01
-#define DISK_CMD_WRITE 0x02
 
 #endif
 
