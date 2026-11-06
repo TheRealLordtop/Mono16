@@ -7,9 +7,13 @@
 #include "mem.h"
 
 uint8_t mem[MEM_SIZE] = {0};
-
+/*
 void mem_dump(int offset, int nbytes) 
 {
+    FILE *fptr;
+
+    fptr = fopen("machine/memdump.bin", "r+b");
+
     for (int i = offset; i < MEM_SIZE && i < offset + nbytes; i++) {
         if ((i - offset) % 32 == 0)
             printf("\n%04X: ", i);
@@ -18,6 +22,23 @@ void mem_dump(int offset, int nbytes)
     }
 
     printf("\n");
+}
+*/
+
+void mem_dump() 
+{
+    FILE *fptr;
+    char path[] = "machine/memdump.bin";
+
+    fptr = fopen(path, "w+b");
+
+    if (!fptr) {
+        printf("MEM: CAN'T OPEN FILE: %s\n", path);
+        return;
+    }
+
+    fwrite(mem, 1, MEM_SIZE, fptr);
+    printf("MEM: MEMORY DUMPED: %s\n", path);
 }
 
 int mem_load(char *path, int offset) 
@@ -30,7 +51,7 @@ int mem_load(char *path, int offset)
     fptr = fopen(path, "r");
 
     if (!fptr) {
-        printf("CAN'T OPEN FILE %s\n", path);
+        printf("MEM: CAN'T OPEN FILE %s\n", path);
         return 1;
     }
 
@@ -38,7 +59,7 @@ int mem_load(char *path, int offset)
     prog_size = ftell(fptr);
 
     if (prog_size > MEM_SIZE) {
-        printf("PROGRAM SIZE EXCEEDS MEMORY SIZE");
+        printf("MEM: PROGRAM SIZE EXCEEDS MEMORY SIZE");
         return 1;
     }
 
@@ -52,7 +73,7 @@ int mem_load(char *path, int offset)
     nread = fread(data, sizeof(char), prog_size, fptr); 
 
     if (nread != prog_size) {
-        printf("FAILURE READING FILE: NOT ENOUGH BYTES\n");
+        printf("MEM: FAILURE READING FILE: NOT ENOUGH BYTES\n");
         return 1;
     }
 
@@ -79,9 +100,9 @@ void mem_reset()
 
 
     mem_load("machine/firmware.bin", FIRMWARE_ROM_OFFSET);
-    mem_load("machine/glyphs.bin", BITMAP_OFFSET);
+    mem_load("machine/bitmap_custom.bin", BITMAP_OFFSET);
 
-    printf("FIRMWARE ROM MAPPED\n");
+    printf("MEM: FIRMWARE MAPPED\n");
 }
 
 

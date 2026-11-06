@@ -25,11 +25,9 @@ int main(int argc, char **argv) {
 
     srand(time(NULL));
 
-    printf("POWER ON\n");
-
     mem_reset();
     cpu_reset();
-    vdc_init(3);
+    vdc_init(4);
     dsk_init();
 
     pthread_create(&cpu_thread, NULL, cpu_thread_run, NULL); 

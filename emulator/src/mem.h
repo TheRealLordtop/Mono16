@@ -13,7 +13,9 @@
 
 extern uint8_t mem[MEM_SIZE];
 
-void mem_dump(int offset, int nbytes);
+void mem_dump();
+
+// void mem_dump(int offset, int nbytes);
 
 int mem_load(char *path, int offset);
 

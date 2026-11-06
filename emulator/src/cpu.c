@@ -301,13 +301,13 @@ void cpu_run()
                 break;
             case OP_HLT:
                 cpu_status = CPU_HALTED;
-                printf("CPU: HALT AT %04X\n", regs[REG_PC]);
+                printf("CPU: HALT AT %04X\n", mem[regs[REG_PC] - 4]);
      
                 break;
             default:
                 cpu_status = CPU_ERROR;
-                printf("CPU: INVALID INSTRUCTION %08X AT %04X\n", insn, regs[REG_PC]);
-     
+                printf("CPU: INVALID INSTRUCTION %08X AT %04X\n", insn, mem[regs[REG_PC]]);
+
                 break;
             }
 

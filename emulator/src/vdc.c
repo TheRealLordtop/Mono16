@@ -50,10 +50,10 @@ void render_tile(int c, int r, Color bg, Color fg, uint8_t code) {
                 clr = bg;
 
             DrawRectangle(
-                (c * TILE_SIZE * scale + x * scale * 2), 
-                (r * TILE_SIZE * scale + y * scale * 2), 
-                scale * 2, 
-                scale * 2, 
+                (c * TILE_SIZE * scale + x * scale), 
+                (r * TILE_SIZE * scale + y * scale), 
+                scale, 
+                scale, 
                 clr
             ); 
 
@@ -98,14 +98,19 @@ void vdc_display()
 }
 
 void vdc_init(int user_scale) {
+    int monitor = GetCurrentMonitor();
     scale = user_scale;
 
     for (int i = 0; i < 16; i++)
         colors[i] = GetColor(color_map[i].color_32);
 
+
     SetTraceLogLevel(LOG_NONE); 
 
-    SetTargetFPS(60); 
+    SetTargetFPS(30); 
+
+    SetConfigFlags(FLAG_FULLSCREEN_MODE);
+
     InitWindow(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale, "EMULATOR");
     // font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
 }
@@ -113,19 +118,17 @@ void vdc_init(int user_scale) {
 void vdc_run() {
     while (!WindowShouldClose()) {
         BeginDrawing();
-            ClearBackground(BLACK);
+            ClearBackground(GetColor(0x080808FF));
 
             vdc_display();
         EndDrawing();
     }
 
-    UnloadFont(font);
+    // UnloadFont(font);
 
     CloseWindow();
 
-    printf("\nMEMORY DUMP:\n");
-
-    mem_dump(0xD000, 8);
+    mem_dump();
 
     printf("\nREGISTER DUMP:\n");
 

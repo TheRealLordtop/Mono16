@@ -11,13 +11,13 @@
 #define SCALE 40
 #define TILE_ROWS 8
 #define TILE_COLS 8
-#define TILE_SIZE 32
+#define TILE_SIZE 8
 
 #define FPS 60
 #define REFRESH_USEC (int) (((double) 1 / FPS) * 1000000)
 
 uint8_t grid[TILE_ROWS][TILE_COLS];
-uint8_t fmt_tile[TILE_SIZE];
+uint64_t bitmap = 0;
 
 int failed = 0;
 
@@ -50,37 +50,26 @@ uint8_t cur_color_i = 7;
 int tile_code = 0;
 char tile_code_str[3];
 
-void format_grid()
-{
-    uint8_t fmt_row[4];
+void format_bitmap() {
+    bitmap = 0UL;
+    uint64_t mask = 0x8000000000000000UL;
 
-    for (int r = 0; r < TILE_ROWS; r++) {
+    for (int y = 7; y >= 0; y--) {
+        for (int x = 0; x < 8; x++) {     
+            printf("X: %02X Y: %02X GRID: %02X MSK: %08LX\n", x, y, mask);
 
-        for (int c = 0; c < TILE_COLS; c += 2) {
-            int i1 = grid[r][c + 0] & 0x0F;
-            int i2 = grid[r][c + 1] & 0x0F;
+            if (grid[y][x]) {
+                bitmap |= mask;
+            }
 
-            uint8_t pixel1 = keycolor_maps[i1].color_4 & 0x0F;
-            uint8_t pixel2 = keycolor_maps[i2].color_4 & 0x0F;
-
-            uint8_t byte = (pixel1 << 4) | pixel2;
-
-            fmt_row[c >> 1] = byte;
+            mask >>= 1;
         }
-
-        memcpy(fmt_tile + (r << 2), fmt_row, 4);
     }
 }
 
-void print_fmt_tile() 
+void print_bitmap() 
 {
-    if (!fmt_tile)
-        return;
-
-    for (int i = 0; i < TILE_SIZE; i++)
-        printf("%02X ", fmt_tile[i]);
-
-    printf("\n");
+    printf("BITMAP: %08LX\n", bitmap);
 }
 
 void draw_grid()
@@ -164,14 +153,14 @@ int store_bitmap() {
     int offset = (tile_code & 0xFF) * TILE_SIZE;
     printf("%04X\n", offset);
 
-    fptr = fopen("bitmap.rom", "r+b");
+    fptr = fopen("machine/bitmap_custom.bin", "r+b");
 
     if (!fptr)
         return 1;
 
     fseek(fptr, offset, SEEK_SET);
 
-    fwrite(fmt_tile, sizeof(char), TILE_SIZE, fptr); 
+    fwrite(&bitmap, 1, TILE_SIZE, fptr); 
 
     fclose(fptr);
     
@@ -186,8 +175,8 @@ void handle_keyboard()
     }
 
     if (IsKeyPressed(KEY_ENTER)) {
-        format_grid();
-        print_fmt_tile();
+        format_bitmap();
+        print_bitmap();
 
         if (!handle_user_tile_code())
             failed = store_bitmap();
@@ -198,6 +187,8 @@ void handle_keyboard()
 int main(int argc, char **argv)
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "DRAW");
+
+    SetTraceLogLevel(LOG_NONE); 
 
     while (!WindowShouldClose() && !failed) {
         BeginDrawing();

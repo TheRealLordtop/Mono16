@@ -1,3 +1,3 @@
 #!/bin/bash
 
-./emulator/build/emulator
+./emulator/build/mono16_emu.x86_64
