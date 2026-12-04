@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#include "dsk.h"
+#include "hardware.h"
 #include "mem.h"
 
 FILE *head;
@@ -34,13 +34,16 @@ void dsk_run() {
                 mem[REG_DSK_CMD] = DSK_CMD_NONE;
                 mem[REG_DSK_STA] = DSK_STA_BUSY;
      
-                fseek(head, sector * DSK_SECTOR_SIZE, SEEK_SET);
+                fseek(head, sector * DSK_SEC_SIZE, SEEK_SET);
                 fread(
-                    mem + SECTOR_BUFFER_OFFSET, 
+                    mem + OFST_SB, 
                     sizeof(uint8_t), 
-                    DSK_SECTOR_SIZE, 
+                    DSK_SEC_SIZE, 
                     head
                 ); 
+                usleep(500000);
+
+                printf("DSK: READING DONE %04X\n", sector);
      
                 mem[REG_DSK_STA] = DSK_STA_READY;
                 break;
@@ -49,13 +52,16 @@ void dsk_run() {
                 mem[REG_DSK_CMD] = DSK_CMD_NONE;
                 mem[REG_DSK_STA] = DSK_STA_BUSY;
      
-                fseek(head, sector * DSK_SECTOR_SIZE, SEEK_SET);
+                fseek(head, sector * DSK_SEC_SIZE, SEEK_SET);
                 fwrite(
-                    mem + SECTOR_BUFFER_OFFSET, 
+                    mem + OFST_SB, 
                     sizeof(uint8_t), 
-                    DSK_SECTOR_SIZE, 
+                    DSK_SEC_SIZE, 
                     head
                 ); 
+                usleep(500000);
+
+                printf("DSK: WRITING DONE %04X\n", sector);
      
                 mem[REG_DSK_STA] = DSK_STA_READY;
                 break;

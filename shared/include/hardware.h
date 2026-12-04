@@ -1,10 +1,7 @@
-#ifndef CPU_H
-#define CPU_H
+#ifndef HARDWARE_H
+#define HARDWARE_H
 
-#include <stdint.h>
-
-#include "mem.h"
-
+// CPU
 // Opcodes
 
 #define OP_NOP 0x0000
@@ -44,7 +41,6 @@
 #define REG_FL 0xF
 
 // Flags
-
 #define FL_CF        0b00001000
 #define FL_OF        0b00000100
 #define FL_SF        0b00000010
@@ -53,6 +49,7 @@
 #define TF_IMMEDIATE_ADDR 0b1000
 #define TF_IMMEDIATE_VAL  0b0100
 #define TF_BYTE           0b0010
+#define TF_WORD           0b0000
 
 #define MF_IMMEDIATE 0b10000000
 #define MF_COND      0b01000000
@@ -65,21 +62,37 @@
 #define AF_IMMEDIATE 0b1000
 #define AF_UPDATE_FL 0b0100
 
-// CPU states
+// MEMORY
+#define OFST_MMIO    0xE000
+#define OFST_FB      0xEBA0
+#define OFST_BMP     0xF500
+#define OFST_SB      0xFD00
+#define OFST_FW      0xFF00
 
-#define CPU_RUNNING 0
-#define CPU_HALTED  1
-#define CPU_ERROR   2
+// VIDEO
+#define REG_VDC_CTL 0xE000
 
-extern uint8_t mem[MEM_SIZE];
-extern uint16_t regs[16];
+// KEYBOARD
+#define REG_KBD_CTL  0xE020
+#define REG_KBD_STA  0xE021
+#define REG_KBD_CODE 0xE022
 
-void power_on();
+#define KBD_STA_PRESSED     0x01
 
-void cpu_dump();
+// DISK
+#define DSK_SEC_SIZE 512
 
-void cpu_reset();
+#define REG_DSK_CMD 0xE010
+#define REG_DSK_STA 0xE011
+#define REG_DSK_SEC 0xE012
 
-void cpu_run();
+#define DSK_STA_READY 0x00
+#define DSK_STA_BUSY  0x01
+
+#define DSK_CMD_NONE  0x00
+#define DSK_CMD_READ  0x01
+#define DSK_CMD_WRITE 0x02
+
 
 #endif
+

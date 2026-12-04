@@ -4,6 +4,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "hardware.h"
 #include "cpu.h"
 #include "mem.h"
 
@@ -33,7 +34,7 @@ void cpu_dump() {
 
 void cpu_reset() 
 {
-    regs[REG_PC] = FIRMWARE_ROM_OFFSET;
+    regs[REG_PC] = OFST_FW;
     printf("CPU: RESET\n");
 }
 
@@ -313,4 +314,6 @@ void cpu_run()
 
             usleep(10);
         }
+
+
 }

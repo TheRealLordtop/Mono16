@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hardware.h"
 #include "vdc.h"
-#include "mem.h"
 #include "cpu.h"
 #include "raylib.h"
 
@@ -34,14 +34,15 @@ Color colors[16];
 RenderTexture2D target;
 Font font;
 int scale;
+int monitor_width, monitor_height, offset_x, offset_y;
 
 void render_tile(int c, int r, Color bg, Color fg, uint8_t code) {
     uint64_t bitmap = 0;
     uint64_t mask = (1UL << 63);
     Color clr;
 
-    memcpy(&bitmap, mem + BITMAP_OFFSET + 8 * code, 8);
-
+    memcpy(&bitmap, mem + OFST_BMP + 8 * code, 8);
+ 
     for (int y = 7; y >= 0; y--) {
         for (int x = 0; x < 8; x++) {     
             if (bitmap & mask)
@@ -50,8 +51,8 @@ void render_tile(int c, int r, Color bg, Color fg, uint8_t code) {
                 clr = bg;
 
             DrawRectangle(
-                (c * TILE_SIZE * scale + x * scale), 
-                (r * TILE_SIZE * scale + y * scale), 
+                (offset_x + c * TILE_SIZE * scale + x * scale), 
+                (offset_y + r * TILE_SIZE * scale + y * scale), 
                 scale, 
                 scale, 
                 clr
@@ -69,7 +70,7 @@ void vdc_display()
 
     for (int r = 0; r < TILE_ROWS; r++) {
         for (int c = 0; c < TILE_COLS; c++) {     
-            addr = FRAMEBUFFER_OFFSET + (c + TILE_COLS * r) * 2;
+            addr = OFST_FB + (c + TILE_COLS * r) * 2;
             word = (mem[addr + 1] << 8) | mem[addr];
             render_tile(
                     c, r, 
@@ -97,9 +98,14 @@ void vdc_display()
     }
 }
 
-void vdc_init(int user_scale) {
+void vdc_init(int user_scale, int user_monitor_width, int user_monitor_height) {
     int monitor = GetCurrentMonitor();
     scale = user_scale;
+    monitor_width = user_monitor_width;
+    monitor_height = user_monitor_height;
+
+    offset_x = (monitor_width - SCREEN_WIDTH * scale) / 2;
+    offset_y = (monitor_height - SCREEN_HEIGHT * scale) / 2;
 
     for (int i = 0; i < 16; i++)
         colors[i] = GetColor(color_map[i].color_32);
@@ -112,13 +118,16 @@ void vdc_init(int user_scale) {
     SetConfigFlags(FLAG_FULLSCREEN_MODE);
 
     InitWindow(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale, "EMULATOR");
+
+    HideCursor();
     // font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
 }
 
 void vdc_run() {
     while (!WindowShouldClose()) {
         BeginDrawing();
-            ClearBackground(GetColor(0x080808FF));
+            ClearBackground(GetColor(0x404040FF));
+            
 
             vdc_display();
         EndDrawing();

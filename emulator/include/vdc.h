@@ -8,9 +8,7 @@
 #define TILE_COLS 40
 #define TILE_SIZE 8
 
-#define REG_VDC_CTL 0xE000
-
-void vdc_init(int user_scale);
+void vdc_init(int user_scale, int user_monitor_width, int user_monitor_height);
 
 void vdc_run();
 

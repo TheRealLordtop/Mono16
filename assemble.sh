@@ -1,2 +1,2 @@
 #!/bin/bash
-./emulator/build/assembler machine/src/$1.asm machine/build/$1.bin $2
+./mono16_asm.x86-64 machine/src/$1.asm machine/build/$1.bin

@@ -27,7 +27,8 @@ int main(int argc, char **argv) {
 
     mem_reset();
     cpu_reset();
-    vdc_init(4);
+    vdc_init(4, 1920, 1080);
+
     dsk_init();
 
     pthread_create(&cpu_thread, NULL, cpu_thread_run, NULL); 

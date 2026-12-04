@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#include "kbd.h"
+#include "hardware.h"
 #include "mem.h"
 #include "raylib.h"
 
@@ -12,7 +12,6 @@ void kbd_run() {
         key = GetKeyPressed();
 
         if (key) {
-            // printf("PRESSED\n");
             mem[REG_KBD_STA] |= KBD_STA_PRESSED;
 
             mem[REG_KBD_CODE] = (key & 0xFF);

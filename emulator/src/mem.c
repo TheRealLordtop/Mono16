@@ -3,27 +3,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cpu.h"
+#include "hardware.h"
 #include "mem.h"
 
 uint8_t mem[MEM_SIZE] = {0};
-/*
-void mem_dump(int offset, int nbytes) 
-{
-    FILE *fptr;
-
-    fptr = fopen("machine/memdump.bin", "r+b");
-
-    for (int i = offset; i < MEM_SIZE && i < offset + nbytes; i++) {
-        if ((i - offset) % 32 == 0)
-            printf("\n%04X: ", i);
-
-        printf("%02X ", mem[i]);
-    }
-
-    printf("\n");
-}
-*/
 
 void mem_dump() 
 {
@@ -91,16 +74,16 @@ void mem_reset()
     for (int i = 0; i < MEM_SIZE; i++)
         mem[i] = rand() & 0xFF;
 
-    for (int i = MMIO_OFFSET; i < FRAMEBUFFER_OFFSET; i++)
+    for (int i = OFST_MMIO; i < OFST_FB; i++)
         mem[i] = 0;
 
-    for (int i = FIRMWARE_ROM_OFFSET; i < MEM_SIZE; i++)
+    for (int i = OFST_FW; i < MEM_SIZE; i++)
         mem[i] = 0;
 
 
 
-    mem_load("machine/firmware.bin", FIRMWARE_ROM_OFFSET);
-    mem_load("machine/bitmap_custom.bin", BITMAP_OFFSET);
+    mem_load("machine/firmware.bin", OFST_FW);
+    mem_load("machine/bitmap_custom.bin", OFST_BMP);
 
     printf("MEM: FIRMWARE MAPPED\n");
 }
