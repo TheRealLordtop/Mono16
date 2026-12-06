@@ -153,7 +153,7 @@ int store_bitmap() {
     int offset = (tile_code & 0xFF) * TILE_SIZE;
     printf("%04X\n", offset);
 
-    fptr = fopen("machine/bitmap_custom.bin", "r+b");
+    fptr = fopen("machine/bitmap_test.bin", "r+b");
 
     if (!fptr)
         return 1;

@@ -2,8 +2,8 @@
 #include <string.h>
 
 #include "hardware.h"
-#include "vdc.h"
-#include "cpu.h"
+#include "video.h"
+#include "processor.h"
 #include "raylib.h"
 
 typedef struct {
@@ -110,10 +110,9 @@ void vdc_init(int user_scale, int user_monitor_width, int user_monitor_height) {
     for (int i = 0; i < 16; i++)
         colors[i] = GetColor(color_map[i].color_32);
 
-
     SetTraceLogLevel(LOG_NONE); 
 
-    SetTargetFPS(30); 
+    SetTargetFPS(60); 
 
     SetConfigFlags(FLAG_FULLSCREEN_MODE);
 

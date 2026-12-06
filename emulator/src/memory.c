@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "hardware.h"
-#include "mem.h"
+#include "memory.h"
 
 uint8_t mem[MEM_SIZE] = {0};
 

@@ -5,8 +5,8 @@
 #include <unistd.h>
 
 #include "hardware.h"
-#include "cpu.h"
-#include "mem.h"
+#include "processor.h"
+#include "memory.h"
 
 uint16_t regs[16];
 

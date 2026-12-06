@@ -3,10 +3,10 @@
 #include <stdlib.h>
 #include <time.h>
 
-#include "cpu.h"
-#include "dsk.h"
-#include "vdc.h"
-#include "kbd.h"
+#include "processor.h"
+#include "disk.h"
+#include "video.h"
+#include "keyboard.h"
 
 void* cpu_thread_run(void *arg) {
     cpu_run();

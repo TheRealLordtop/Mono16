@@ -64,7 +64,7 @@
 
 // MEMORY
 #define OFST_MMIO    0xE000
-#define OFST_FB      0xEBA0
+#define OFST_FB      0xED00
 #define OFST_BMP     0xF500
 #define OFST_SB      0xFD00
 #define OFST_FW      0xFF00

@@ -2,7 +2,7 @@
 #include <unistd.h>
 
 #include "hardware.h"
-#include "mem.h"
+#include "memory.h"
 
 FILE *head;
 uint8_t buffer[512];

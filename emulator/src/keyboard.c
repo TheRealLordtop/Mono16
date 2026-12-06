@@ -2,7 +2,7 @@
 #include <unistd.h>
 
 #include "hardware.h"
-#include "mem.h"
+#include "memory.h"
 #include "raylib.h"
 
 void kbd_run() {

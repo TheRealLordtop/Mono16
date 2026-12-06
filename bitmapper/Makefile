@@ -1,4 +1,6 @@
 all:
-	gcc -o emulator/build/draw emulator/src/draw.c -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+	gcc -o ../draw.x86-64 \
+	src/draw.c \
+	-lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
 
