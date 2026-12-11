@@ -1,4 +1,6 @@
+#include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "hardware.h"
@@ -33,13 +35,35 @@ int parse_hex(char* str, uint16_t *num_ptr)
     return 0;
 }
 
+int parse_dec(char* str, uint16_t *num_ptr) 
+{
+    uint16_t num = 0x0000;
+    int str_len = strlen(str);
+
+    if (str_len > HEX_STR_LEN || str_len < 1)
+        return 1;
+
+    for (int i = str_len - 1, j = 0; i >= 0; i--, j++) {
+        char c = str[i];
+
+        if (c >= '0' && c <= '9') {
+            num += (uint16_t) (pow(10.0, (double) j)) * (c - '0');
+        } else {
+            return 1;
+        }
+    }
+    
+    *num_ptr = num;
+
+    return 0;
+}
+
 int parse_char(char *str, uint16_t *num_ptr) 
 {
     uint16_t num = 0x0000;
     int str_len = strlen(str);
 
     if (str[0] != '\'' || str_len != 3 || str[2] != '\'') {
-        printf("FUCK\n");
         return 1;
     }
 
@@ -99,6 +123,14 @@ int parse_reg(char *str, uint16_t *reg_ptr) {
     return 1;
 }
 
+int is_set_data(char *str)
+{
+    if (strcmp(str, "SET"))
+        return 0;
+
+    return 1;
+}
+
 int parse_flags(char *str, symtab_t *tab, int tab_size, uint8_t *flags_ptr) 
 {
     if (strlen(str) < FLAG_STR_LEN || strlen(str) > SIZE_STR_LEN)
@@ -144,24 +176,24 @@ int parse_label(char **tokens)
     return 0;
 }
 
-int parse_def(char **tokens, uint16_t *hex_ptr) 
+int parse_def(char **tokens, uint16_t *num_ptr) 
 {
-    uint16_t hex = 0x0000;
+    uint16_t num = 0x0000;
 
     if (strcmp(tokens[0], "DEF"))
         return 1;
 
-    if (parse_hex(tokens[2], &hex))
+    if (parse_hex(tokens[2], &num) && parse_dec(tokens[2], &num))
         return 1;
 
-    *hex_ptr = hex;
+    *num_ptr = num;
 
     return 0;
 }
 
 int parse_code_section(char **tokens, uint16_t *start_addr) 
 {
-    uint16_t hex = 0x0000;
+    uint16_t num = 0x0000;
 
     if (strcmp(tokens[0], ".SECTION"))
         return 1;
@@ -169,12 +201,71 @@ int parse_code_section(char **tokens, uint16_t *start_addr)
     if (strcmp(tokens[1], "CODE"))
         return 1;
 
-    if (parse_hex(tokens[2], &hex))
+    if (parse_hex(tokens[2], &num))
         return 1;
 
-    *start_addr = hex;
+    *start_addr = num;
 
     return 0;
+}
+
+int parse_data_section(char **tokens) 
+{
+    if (strcmp(tokens[0], ".SECTION"))
+        return 1;
+
+    if (strcmp(tokens[1], "DATA"))
+        return 1;
+
+    return 0;
+}
+
+char* parse_set_data(char **tokens, int *data_size_ptr)
+{
+    uint16_t num;
+    char *data;
+    int data_size = -1;
+
+    data = calloc(64, sizeof(char));
+
+    if (!data) {
+        printf("ERROR: COULD NOT ALLOCATE DATA\n");
+        return NULL;
+    }
+
+    if (strcmp(tokens[0], "SET")) {
+        printf("ERROR: INVALID FIRST TOKEN IN DATA SECTION\n");
+        return NULL;
+    }
+
+    if (!parse_hex(tokens[2], &num)
+        || !parse_dec(tokens[2], &num)
+        || !resolve_var(tokens[2], &num)
+        || !parse_char(tokens[2], &num)) {
+    } else {
+        printf("ERROR: INVALID EXPRESSION IN DATA SECTION\n");
+        return NULL;
+    }
+
+    if (!strcmp(tokens[3], "BYTE")) {
+        data_size = 1;
+    } else if (!strcmp(tokens[3], "WORD")) {
+        data_size = 2;
+    } else {
+        printf("ERROR: INVALID SIZE IN DATA SECTION\n");
+        return NULL;
+    }
+
+    if (data_size == 2) {
+        data[0] = num & 0xFF;
+        data[1] = (num >> 8) & 0xFF;
+    } else if (data_size == 1) {
+        data[0] = num & 0xFF;
+    }
+
+    *data_size_ptr = data_size;
+
+    return data;
 }
 
 int parse_insn(char **tokens, uint32_t *insn_ptr) 
@@ -183,7 +274,7 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
     uint32_t lsw =   0x0000;
     uint16_t op =    0x0000;
     uint16_t reg =   0x0000;
-    uint16_t hex =   0x0000;
+    uint16_t num =   0x0000;
     uint8_t flags =  0x00;
     int err = 1;
 
@@ -208,14 +299,11 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
 
             if (!parse_reg(tokens[2], &reg)) {
                 lsw |= reg;
-            } else if (!parse_hex(tokens[2], &hex)) {
-                lsw |= hex;
-                flags |= MF_IMMEDIATE;
-            } else if (!resolve_var(tokens[2], &hex)) {
-                lsw |= hex;
-                flags |= MF_IMMEDIATE;
-            } else if (!parse_char(tokens[2], &hex)) {
-                lsw |= hex;
+            } else if (!parse_hex(tokens[2], &num) 
+                    || !parse_dec(tokens[2], &num) 
+                    || !resolve_var(tokens[2], &num) 
+                    || !parse_char(tokens[2], &num)) {
+                lsw |= num;
                 flags |= MF_IMMEDIATE;
             } else {
                 return 1;
@@ -237,11 +325,10 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
 
             if (!parse_reg(tokens[2], &reg)) {
                 lsw |= reg;
-            } else if (!parse_hex(tokens[2], &hex)) {
-                lsw |= hex;
-                flags |= TF_IMMEDIATE_ADDR;
-            } else if (!resolve_var(tokens[2], &hex)) {
-                lsw |= hex;
+            } else if (!parse_hex(tokens[2], &num) 
+                    || !parse_dec(tokens[2], &num) 
+                    || !resolve_var(tokens[2], &num)) {
+                lsw |= num;
                 flags |= TF_IMMEDIATE_ADDR;
             } else {
                 return 1;
@@ -257,11 +344,10 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
         case OP_STR:
             if (!parse_reg(tokens[1], &reg)) {
                 lsw |= reg;
-            } else if (!parse_hex(tokens[1], &hex)) {
-                lsw |= hex;
-                flags |= TF_IMMEDIATE_ADDR;
-            } else if (!resolve_var(tokens[1], &hex)) {
-                lsw |= hex;
+            } else if (!parse_hex(tokens[1], &num) 
+                    || !parse_dec(tokens[1], &num) 
+                    || !resolve_var(tokens[1], &num)) {
+                lsw |= num;
                 flags |= TF_IMMEDIATE_ADDR;
             } else {
                 return 1;
@@ -269,14 +355,11 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
 
             if (!parse_reg(tokens[2], &reg)) {
                 msw |= reg;
-            } else if (!parse_hex(tokens[2], &hex)) {
-                msw |= (hex & 0xFF);
-                flags |= TF_IMMEDIATE_VAL;
-            } else if (!resolve_var(tokens[2], &hex)) {
-                msw |= (hex & 0xFF);
-                flags |= TF_IMMEDIATE_VAL;
-            } else if (!parse_char(tokens[2], &hex)) {
-                msw |= (hex & 0xFF);
+            } else if (!parse_hex(tokens[2], &num) 
+                    || !parse_dec(tokens[2], &num) 
+                    || !resolve_var(tokens[2], &num) 
+                    || !parse_char(tokens[2], &num)) {
+                msw |= (num & 0xFF);
                 flags |= TF_IMMEDIATE_VAL;
             } else {
                 return 1;
@@ -312,14 +395,11 @@ int parse_insn(char **tokens, uint32_t *insn_ptr)
 
             if (!parse_reg(tokens[3], &reg)) {
                 lsw |= reg;
-            } else if (!parse_hex(tokens[3], &hex)) {
-                lsw |= hex;
-                flags |= AF_IMMEDIATE;
-            } else if (!resolve_var(tokens[3], &hex)) {
-                lsw |= hex;
-                flags |= AF_IMMEDIATE;
-            } else if (!parse_char(tokens[3], &hex)) {
-                lsw |= hex;
+            } else if (!parse_hex(tokens[3], &num) 
+                    || !parse_dec(tokens[3], &num) 
+                    || !resolve_var(tokens[3], &num) 
+                    || !parse_char(tokens[3], &num)) {
+                lsw |= num;
                 flags |= AF_IMMEDIATE;
             } else {
                 return 1;

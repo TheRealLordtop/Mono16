@@ -59,6 +59,96 @@ int get_code_line_count(char **lines, int line_count)
     return count;
 }
 
+int get_data_line_count(char **lines, int line_count)
+{
+    int count = 0;
+    char **tokens;
+
+    for (int i = 0; i < line_count; i++) {
+        tokens = tokenize_line(lines[i]);
+
+        if (!tokens)
+            return 0;
+
+        if (is_set_data(tokens[0]))
+            count++;
+
+        clean_tokens(tokens);
+    } 
+
+    return count;
+}
+
+char** extract_data_lines(char **lines, int line_count, int *data_line_count_ptr)
+{
+    int err = 0;
+    char **data_lines;
+    char line[LINE_SIZE];
+    int data_line_count = 0;
+    int data_start = -1;
+    int j = 0;
+
+    data_line_count = get_data_line_count(lines, line_count);
+    data_lines = allocate_lines(data_line_count);
+
+    if (!data_lines)
+        return NULL;
+
+    for (int i = 0; i < line_count; i++) {
+        char *line = lines[i];
+        char **tokens;
+
+        if (line[0] == ';')
+            continue;
+
+        tokens = tokenize_line(line);
+
+        if (!tokens)
+            return NULL;
+
+        if (line[0] == '.' && !parse_data_section(tokens)) {
+            data_start = i;
+            clean_tokens(tokens);
+
+            break;
+        }
+
+        clean_tokens(tokens);
+    }
+
+    if (data_start == -1) {
+        printf("ERROR: COULD NOT FIND DATA SECTION\n");
+        return NULL;
+    }
+
+    for (int i = data_start + 1; i < line_count; i++) {
+        char *line = lines[i];
+        char **tokens;
+
+        if (line[0] == ';' || line[0] == '\0')
+            continue;
+
+        tokens = tokenize_line(line);
+
+        if (!tokens)
+            return NULL;
+
+        if (is_set_data(tokens[0])) {
+            data_lines[j++] = line;
+            printf("DATA LINE %d: '%s'\n", i, line);
+        } else {
+            printf("ERROR: DATA SECTION EXTRACTION LINE %d: '%s'\n", i, line);
+            return NULL;
+        }
+
+        clean_tokens(tokens);
+    }
+
+    *data_line_count_ptr = data_line_count;
+
+    return data_lines;
+}
+
 char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr, uint16_t *code_addr_ptr) 
 {
     int err = 0;
@@ -155,9 +245,8 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
     int j = 0;
     int code_size = 0;
     char* code = NULL; 
-    char* code_goal = NULL;
 
-    code_size = line_count * 8;
+    code_size = line_count * 4;
     code = calloc(code_size, sizeof(char));
 
     if (!code)
@@ -199,16 +288,117 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
         clean_tokens(tokens);
     }
 
-    code_goal = realloc(code, j);
-
-    if (!code_goal) {
-        printf("ERROR: REALLOCATION\n");
-        return NULL;
-    }
-
     *code_size_ptr = j;
 
     return code;
 }
 
 
+char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, uint16_t offset) 
+{
+    int err = 0;
+    int data_i = 0;
+    char *data;
+
+    data = calloc(256, sizeof(char));
+
+    if (!data) {
+        printf("ERROR: ALLOCATING DATA SEGMENT\n");
+        return NULL;
+    }
+
+    for (int i = 0; i < data_line_count; i++) {
+        char **tokens;
+        char *data_chunk;
+        int data_chunk_size;
+
+        tokens = tokenize_line(data_lines[i]);
+
+        if (!tokens) {
+            printf("ERROR: TOKENIZING LINE\n");
+            return NULL;
+        }
+
+        data_chunk = parse_set_data(tokens, &data_chunk_size);
+
+        if (!data_chunk) {
+            printf("ERROR: PARSE SET DATA\n");
+            return NULL;
+        }
+
+        memcpy(data + data_i, data_chunk, data_chunk_size);
+        free(data_chunk);
+
+        if (set_var(tokens[1], offset + data_i)) {
+            printf("ERROR: SETTING VARIABLE DATA\n");
+            return NULL;
+        }
+
+        data_i += data_chunk_size;
+        clean_tokens(tokens);
+    }
+
+    set_var("HEAP_PTR", offset + data_i);
+
+    *data_size_ptr = data_i;
+
+    return data;
+}
+
+char* assemble(char **lines, int line_count, int *binary_size_ptr) {
+    char **code_lines;
+    char **data_lines;
+    char *code;
+    char *data;
+    char *binary;
+    uint16_t code_addr;
+    int code_line_count;
+    int data_line_count;
+    int code_size;
+    int data_size;
+
+    code_lines = extract_code_lines(lines, line_count, &code_line_count, &code_addr);
+
+    if (!code_lines) {
+        printf("ERROR: CODE COULD NOT BE EXTRACTED\n");
+        return NULL;
+    }
+
+    data_lines = extract_data_lines(lines, line_count, &data_line_count);
+
+    if (!data_lines) {
+        printf("ERROR: DATA COULD NOT BE EXTRACTED\n");
+        return NULL;
+    }
+
+    data = generate_data(data_lines, data_line_count, &data_size, code_line_count * 4);
+
+    if (!data) {
+        printf("ERROR: GENERATING DATA\n");
+        return NULL;
+    }
+
+    code = generate_code(code_lines, code_line_count, &code_size, code_addr);
+
+    if (!code) {
+        printf("ERROR: GENERATING CODE\n");
+        return NULL;
+    }
+
+    binary = calloc(code_size + data_size, sizeof(char));
+
+    if (!binary) {
+        printf("ERROR: COULD NOT ALLOCATE BINARY");
+        return NULL;
+    }
+
+    memcpy(binary, code, code_size);
+    memcpy(binary + code_size, data, data_size);
+
+    free(code);
+    free(data);
+
+    *binary_size_ptr = code_size + data_size;
+
+    return binary;
+}
