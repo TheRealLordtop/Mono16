@@ -72,13 +72,45 @@ void print_bitmap()
     printf("BITMAP: %08LX\n", bitmap);
 }
 
-void draw_grid()
+/*void draw_grid()
 {
     for (int r = 0; r < TILE_ROWS; r++) {
         for (int c = 0; c < TILE_COLS; c++) {
             int i = grid[r][c] & 0xFF;
 
             DrawRectangle(c * SCALE, r * SCALE, SCALE, SCALE, GetColor(keycolor_maps[i].color_32)); 
+        }
+    }
+}*/
+
+int convert_color_32(uint8_t color_8)
+{
+    uint8_t exp = (color_8 & 0xC0) >> 6;
+    uint8_t chan = 0x07;
+    uint8_t r, g, b;
+    
+    for (int i = 0; i < exp; i++, chan = (chan << 1) | 0x1);
+
+    r = (((color_8 >> 4) & 0x3) << (exp + 3)) | chan;
+    g = (((color_8 >> 2) & 0x3) << (exp + 3)) | chan;
+    b = (((color_8 >> 0) & 0x3) << (exp + 3)) | chan;
+
+    printf("r: %02X\n", r);
+    printf("g: %02X\n", g);
+    printf("b: %02X\n", b);
+
+    return (r << 24) | (g << 16) | (b << 8) | 0xFF;
+}
+
+void draw_grid()
+{
+
+    for (int r = 0; r < 16; r++) {
+        for (int c = 0; c < 16; c++) {
+            int color_32 = convert_color_32((uint8_t) (r << 4) | c);
+            printf("%02X %08X\n\n", (r << 4) | c, color_32);
+
+            DrawRectangle(c * 20, r * 20, 20, 20, GetColor(color_32)); 
         }
     }
 }
@@ -93,7 +125,7 @@ void handle_mouse()
     for (int y = r; y < r + 1; y++) {
         for (int x = c; x < c + 1; x++) {
             if (y >= 0 && y < TILE_ROWS && x >= 0 && x < TILE_COLS) {
-                DrawRectangle(x * SCALE, y * SCALE, SCALE, SCALE, GetColor(keycolor_maps[cur_color_i].color_32));
+                // DrawRectangle(x * SCALE, y * SCALE, SCALE, SCALE, GetColor(keycolor_maps[cur_color_i].color_32));
                 
                 if (IsMouseButtonDown(MOUSE_BUTTON_LEFT))
                     grid[y][x] = cur_color_i & 0x0F;

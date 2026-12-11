@@ -72,6 +72,9 @@
 // VIDEO
 #define REG_VDC_CTL 0xE000
 
+#define VDC_CTL_ENABLE_TRIGGER 0x01
+#define VDC_CTL_MODE_PIXEL     0x02
+
 // KEYBOARD
 #define REG_KBD_CTL  0xE020
 #define REG_KBD_STA  0xE021

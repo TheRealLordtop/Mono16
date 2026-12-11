@@ -1,12 +1,16 @@
 #ifndef VDC_H
 #define VDC_H
 
-#define TILE_ROWS 32
-#define TILE_COLS 32
-#define TILE_SIZE 8
+#define GLYPH_ROWS 32
+#define GLYPH_COLS 32
+#define GLYPH_SIZE 8
 
-#define SCREEN_WIDTH (TILE_SIZE * TILE_COLS)
-#define SCREEN_HEIGHT (TILE_SIZE * TILE_ROWS)
+#define PIXEL_ROWS 64
+#define PIXEL_COLS 64
+#define PIXEL_SIZE 4
+
+#define SCREEN_WIDTH 256
+#define SCREEN_HEIGHT 256
 
 void vdc_init(int user_scale, int user_monitor_width, int user_monitor_height);
 
