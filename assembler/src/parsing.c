@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "debug.h"
 #include "hardware.h"
 #include "parsing.h"
 #include "symtab.h"
@@ -84,7 +85,7 @@ char* parse_string(char *str, int *data_size_ptr)
     data = calloc(str_len - 1, sizeof(char));
 
     if (!data) {
-        printf("ERROR: COULD NOT ALLOCATE STRING\n");
+        DEBUG_PRINT("ERROR: COULD NOT ALLOCATE STRING\n");
         return NULL;
     }
 
@@ -99,7 +100,7 @@ int is_string(char *str) {
     int str_len = strlen(str);
 
     if (str_len > 64) {
-        printf("ERROR: STRING IS TOO LARGE\n");
+        DEBUG_PRINT("ERROR: STRING IS TOO LARGE\n");
         return 0;
     }
 
@@ -198,6 +199,8 @@ int resolve_var(char *str, uint16_t* val_ptr)
             return 0;
         }
     }
+    
+    //ERROR_PRINT("ERROR: UNKNOWN VARIABLE '%s'\n", str);
 
     return 1;
 }
@@ -229,22 +232,17 @@ int parse_def(char **tokens, uint16_t *num_ptr)
     return 0;
 }
 
-int parse_code_section(char **tokens, uint16_t *start_addr) 
+int is_code_section(char **tokens) 
 {
     uint16_t num = 0x0000;
 
     if (strcmp(tokens[0], ".SECTION"))
-        return 1;
+        return 0;
 
     if (strcmp(tokens[1], "CODE"))
-        return 1;
+        return 0;
 
-    if (parse_hex(tokens[2], &num))
-        return 1;
-
-    *start_addr = num;
-
-    return 0;
+    return 1;
 }
 
 int is_data_section(char **tokens) 
@@ -265,7 +263,7 @@ char* parse_set_data(char **tokens, int *data_size_ptr)
     int data_size = -1;
 
     if (strcmp(tokens[0], "SET")) {
-        printf("ERROR: INVALID FIRST TOKEN IN DATA SECTION\n");
+        ERROR_PRINT("ERROR: INVALID FIRST TOKEN IN DATA SECTION\n");
         return NULL;
     }
 
@@ -312,7 +310,7 @@ char* parse_set_data(char **tokens, int *data_size_ptr)
             return NULL;
 
     } else {
-        printf("ERROR: PARSING DATA SECTION\n");
+        DEBUG_PRINT("ERROR: PARSING DATA SECTION\n");
         return NULL;
     }
 

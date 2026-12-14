@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "debug.h"
 #include "text_processing.h"
 
 int get_line_count(FILE *fptr) 
@@ -41,11 +42,9 @@ char** load_file(char *path, int *line_count_ptr)
     memset(line, '\0', LINE_SIZE);    
 
     while ((c = fgetc(fptr)) != EOF) {
-        //printf("CHAR: %c, %d\n", c, c);
         if (c == '\n') {
             strncpy(lines[i++], line, LINE_SIZE);
             line[LINE_SIZE - 1] = '\0';
-            //printf("LINE: '%s'\n\n", line);
             memset(line, '\0', LINE_SIZE);    
             j = 0;
         } else {
@@ -156,7 +155,6 @@ char** tokenize_line(char* line)
     }
 
     if (j == KEYWORD_SIZE) {
-        printf("KEYWORD LENGTH OUT OF BOUNDS\n");
         return NULL;
     }
 

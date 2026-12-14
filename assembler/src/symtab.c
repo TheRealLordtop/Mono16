@@ -81,4 +81,13 @@ symtab_t var_tab[VARS_SIZE] = {
     (symtab_t) {"DSK_STA_READY",  DSK_STA_READY},
     (symtab_t) {"DSK_STA_BUSY",   DSK_STA_BUSY},
     (symtab_t) {"KBD_STA_PRESSED",KBD_STA_PRESSED},
+
+    (symtab_t) {"VEC_TERM_RESET", VEC_TERM_RESET},
+    (symtab_t) {"VEC_TERM_SET_CURSOR", VEC_TERM_SET_CURSOR},
+    (symtab_t) {"VEC_TERM_MOVE_CURSOR", VEC_TERM_MOVE_CURSOR},
+    (symtab_t) {"VEC_TERM_NEW_LINE", VEC_TERM_NEW_LINE},
+    (symtab_t) {"VEC_TERM_PUT_CHAR", VEC_TERM_PUT_CHAR},
+    (symtab_t) {"VEC_TERM_PUT_STRING", VEC_TERM_PUT_STRING},
+    (symtab_t) {"VEC_TERM_PUT_HEX", VEC_TERM_PUT_HEX},
+
 };

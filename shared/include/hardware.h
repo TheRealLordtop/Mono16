@@ -99,6 +99,14 @@
 #define DSK_CMD_READ  0x01
 #define DSK_CMD_WRITE 0x02
 
+// KERNEL VECTORS
+#define VEC_TERM_RESET          0x0000
+#define VEC_TERM_SET_CURSOR     0x0002
+#define VEC_TERM_MOVE_CURSOR    0x0004
+#define VEC_TERM_NEW_LINE       0x0006
+#define VEC_TERM_PUT_CHAR       0x0008
+#define VEC_TERM_PUT_STRING     0x000A
+#define VEC_TERM_PUT_HEX        0x000C
 
 #endif
 

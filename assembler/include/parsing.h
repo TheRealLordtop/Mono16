@@ -29,9 +29,9 @@ int parse_label(char **tokens);
 
 int parse_def(char **tokens, uint16_t *hex_ptr);
 
-int parse_code_section(char **tokens, uint16_t *start_addr);
-
 int is_data_section(char **tokens);
+
+int is_code_section(char **tokens);
 
 char* parse_set_data(char **tokens, int *data_size_ptr);
 

@@ -3,23 +3,24 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "debug.h"
 #include "hardware.h"
 #include "assembling.h"
 #include "parsing.h"
 #include "symtab.h"
 
-int var_i = 22;
+int var_i = 29;
 
 int set_var(char *str, uint16_t val) 
 {
     if (strlen(str) < 2) {
-        printf("INVALID SYNTAX '%s'\n", str);
+        ERROR_PRINT("ERROR: INVALID SYNTAX '%s'\n", str);
         return 1;
     }
 
     for (int i = 0; i < var_i; i++) {
         if (!strcmp(str, var_tab[i].keyword)) {
-            printf("VARIABLE '%s' HAS BEEN ALREADY SET TO '%04X'\n", str, var_tab[i].code);
+            ERROR_PRINT("ERROR: VARIABLE '%s' HAS BEEN ALREADY SET TO '%04X'\n", str, var_tab[i].code);
             return 1;
         }
     }
@@ -30,11 +31,11 @@ int set_var(char *str, uint16_t val)
     if (var_i < VARS_SIZE - 1) {
         var_i++;
     } else {
-        printf("NO MORE SPACE VAR VARIABLES\n");
+        ERROR_PRINT("ERROR: NO SPACE LEFT\n");
         return 1;
     }
 
-    printf("VARIABLE '%s' HAS BEEN SUCCESSFULLY SET TO '%04X'\n", str, val);
+    DEBUG_PRINT("%04X  %s\n", val, str);
 
     return 0;
 }
@@ -117,7 +118,7 @@ char** extract_data_lines(char **lines, int line_count, int *data_line_count_ptr
     }
 
     if (data_start == -1) {
-        printf("ERROR: COULD NOT FIND DATA SECTION\n");
+        ERROR_PRINT("ERROR: COULD NOT FIND DATA SECTION\n");
         return NULL;
     }
 
@@ -135,21 +136,22 @@ char** extract_data_lines(char **lines, int line_count, int *data_line_count_ptr
 
         if (is_set_data(tokens[0])) {
             data_lines[j++] = line;
-            printf("DATA LINE %d: '%s'\n", i, line);
         } else {
-            printf("ERROR: DATA SECTION EXTRACTION LINE %d: '%s'\n", i, line);
+            ERROR_PRINT("ERROR: INVALID TOKEN '%s' AT LINE: %d\n", tokens[0], i + 1);
             return NULL;
         }
 
         clean_tokens(tokens);
     }
 
+    DEBUG_PRINT("\nDATA SECTION EXTRACTED\n\n");
+
     *data_line_count_ptr = data_line_count;
 
     return data_lines;
 }
 
-char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr, uint16_t *code_addr_ptr) 
+char** extract_code_lines(char **lines, int line_count, uint16_t code_addr, int *code_line_count_ptr) 
 {
     int err = 0;
     char **code_lines;
@@ -157,8 +159,6 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
     int code_line_count = 0;
     int code_start = -1;
     int j = 0;
-    uint16_t code_addr = 0x0000;
-    uint16_t addr = 0x0000;
     uint16_t hex = 0x0000;
 
     code_line_count = get_code_line_count(lines, line_count);
@@ -179,7 +179,7 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
         if (!tokens)
             return NULL;
 
-        if (!parse_code_section(tokens, &code_addr)) {
+        if (is_code_section(tokens)) {
             code_start = i + 1;
             clean_tokens(tokens);
 
@@ -188,12 +188,12 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
             err = set_var(tokens[1], hex);
 
             if (err) {
-                printf("ERROR: COULD NOT SET MACRO '%s' AT LINE %d\n", tokens[0], i + 1);
+                ERROR_PRINT("ERROR: SETTING MACRO '%s' AT LINE %d\n", tokens[0], i + 1);
                 return NULL;
             }
 
         } else {
-            printf("ERROR: INVALID TOKEN '%s' AT LINE %d\n", tokens[0], i + 1);
+            ERROR_PRINT("ERROR: INVALID TOKEN '%s' AT LINE %d\n", tokens[0], i + 1);
             return NULL;
         }
 
@@ -201,11 +201,9 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
     }
 
     if (code_start == -1) {
-        printf("ERROR: COULD NOT FIND CODE SECTION\n");
+        ERROR_PRINT("ERROR: COULD NOT FIND CODE SECTION\n");
         return NULL;
     }
-
-    addr = code_addr;
 
     for (int i = code_start; i < line_count; i++) {
         char *line = lines[i];
@@ -220,22 +218,22 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
             return NULL;
 
         if (!parse_label(tokens)) {
-            err = set_var(tokens[0], addr);
+            err = set_var(tokens[0], code_addr);
 
             if (err) {
-                printf("ERROR: COULD NOT SET LABEL '%s' AT LINE %d\n", tokens[0], i + 1);
+                ERROR_PRINT("ERROR: SETTING LABEL '%s' AT LINE %d\n", tokens[0], i + 1);
                 return NULL;
             }
         } else if (is_op(tokens[0])) {
             code_lines[j++] = line;
-            addr += 4;
+            code_addr += 4;
         } else if (!is_data_section(tokens)) {
-            printf("CODE SECTION EXTRACTED\n");
+            DEBUG_PRINT("\nCODE SECTION EXTRACTED\n\n");
             clean_tokens(tokens);
 
             break;
         } else {
-            printf("ERROR: INVALID TOKEN '%s' AT LINE %d\n", tokens[0], i + 1);
+            ERROR_PRINT("ERROR: INVALID TOKEN '%s' AT LINE %d\n", tokens[0], i + 1);
             return NULL;
         }
 
@@ -244,7 +242,6 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
     }
 
     *code_line_count_ptr = code_line_count;
-    *code_addr_ptr = code_addr;
 
     return code_lines;
 }
@@ -263,18 +260,17 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
         
     uint16_t addr = offset;
 
-    printf("\n");
+    DEBUG_PRINT("\n");
 
     for (int i = 0; i < line_count; i++) { 
         char **tokens;
         uint32_t insn;
         int err;
 
-
         tokens = tokenize_line(lines[i]);
 
         if (!tokens) {
-            printf("ERROR: TOKENIZING LINE");
+            ERROR_PRINT("ERROR: TOKENIZING LINE '%s'\n", lines[i]);
             return NULL;
         }
 
@@ -282,12 +278,12 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
 
 
         if (err) {
-            printf("%04X  --------  %s\n", addr, lines[i]);
-            printf("ERROR: PARSING INSTRUCTION\n");
+            ERROR_PRINT("%04X  --------  %s\n", addr, lines[i]);
+            ERROR_PRINT("ERROR: PARSING INSTRUCTION\n");
             return NULL;
         }
 
-        printf("%04X  %08X  %s\n", addr, insn, lines[i]);
+        DEBUG_PRINT("%04X  %08X  %s\n", addr, insn, lines[i]);
 
         code[j + 0] = (insn >> 24);
         code[j + 1] = (insn >> 16);
@@ -300,7 +296,7 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
         clean_tokens(tokens);
     }
 
-    printf("\n");
+    DEBUG_PRINT("\n");
 
     *code_size_ptr = j;
 
@@ -317,7 +313,7 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
     data = calloc(256, sizeof(char));
 
     if (!data) {
-        printf("ERROR: ALLOCATING DATA SEGMENT\n");
+        ERROR_PRINT("ERROR: ALLOCATING DATA SEGMENT\n");
         return NULL;
     }
 
@@ -329,14 +325,14 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
         tokens = tokenize_line(data_lines[i]);
 
         if (!tokens) {
-            printf("ERROR: TOKENIZING LINE\n");
+            ERROR_PRINT("ERROR: TOKENIZING LINE\n");
             return NULL;
         }
 
         data_chunk = parse_set_data(tokens, &data_chunk_size);
 
         if (!data_chunk) {
-            printf("ERROR: PARSE SET DATA\n");
+            ERROR_PRINT("ERROR: PARSE SET DATA\n");
             return NULL;
         }
 
@@ -344,7 +340,7 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
         free(data_chunk);
 
         if (set_var(tokens[1], offset + data_i)) {
-            printf("ERROR: SETTING VARIABLE DATA\n");
+            ERROR_PRINT("ERROR: SETTING VARIABLE DATA\n");
             return NULL;
         }
 
@@ -352,7 +348,7 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
         clean_tokens(tokens);
     }
 
-    set_var("HEAP_PTR", offset + data_i);
+    set_var("EDGE", offset + data_i);
 
     if (data_i & 1)
         data_i++;
@@ -362,50 +358,49 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
     return data;
 }
 
-char* assemble(char **lines, int line_count, int *binary_size_ptr) {
+char* assemble(char **lines, int line_count, uint16_t code_addr, int *binary_size_ptr) {
     char **code_lines;
     char **data_lines;
     char *code;
     char *data;
     char *binary;
-    uint16_t code_addr;
     int code_line_count;
     int data_line_count;
     int code_size;
     int data_size;
 
-    code_lines = extract_code_lines(lines, line_count, &code_line_count, &code_addr);
+    code_lines = extract_code_lines(lines, line_count, code_addr, &code_line_count);
 
     if (!code_lines) {
-        printf("ERROR: CODE COULD NOT BE EXTRACTED\n");
+        ERROR_PRINT("ERROR: EXTRACTING CODE LINES\n");
         return NULL;
     }
 
     data_lines = extract_data_lines(lines, line_count, &data_line_count);
 
     if (!data_lines) {
-        printf("ERROR: DATA COULD NOT BE EXTRACTED\n");
+        ERROR_PRINT("ERROR: EXTRACTING DATA LINES\n");
         return NULL;
     }
 
     data = generate_data(data_lines, data_line_count, &data_size, code_addr + code_line_count * 4);
 
     if (!data) {
-        printf("ERROR: GENERATING DATA\n");
+        ERROR_PRINT("ERROR: GENERATING DATA\n");
         return NULL;
     }
 
     code = generate_code(code_lines, code_line_count, &code_size, code_addr);
 
     if (!code) {
-        printf("ERROR: GENERATING CODE\n");
+        ERROR_PRINT("ERROR: GENERATING CODE\n");
         return NULL;
     }
 
     binary = calloc(code_size + data_size, sizeof(char));
 
     if (!binary) {
-        printf("ERROR: COULD NOT ALLOCATE BINARY");
+        ERROR_PRINT("ERROR: COULD NOT ALLOCATE BINARY");
         return NULL;
     }
 
@@ -417,7 +412,7 @@ char* assemble(char **lines, int line_count, int *binary_size_ptr) {
 
     *binary_size_ptr = code_size + data_size;
 
-    printf("BINARY ASSEMBLED\n");
+    DEBUG_PRINT("BINARY ASSEMBLED\n");
 
     return binary;
 }
