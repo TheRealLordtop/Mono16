@@ -3,5 +3,6 @@ all:
 	src/* \
 	-I include \
 	-I ../shared/include \
-	../shared/raylib/libraylib.a \
+	-I ../shared/raylib/include \
+	../shared/raylib/lib/libraylib.a \
 	-lGL -lm -lpthread -ldl -lrt -lX11
