@@ -94,22 +94,6 @@ void vdc_display_glyphs()
                     colors[word >> 12], 
                     (uint8_t) word
             );
-            /*
-            DrawRectangle(
-                c * GLYPH_SIZE * scale, 
-                r * GLYPH_SIZE * scale, 
-                GLYPH_SIZE * scale, 
-                GLYPH_SIZE * scale, 
-                colors[(word >> 8) & 0xF]
-            );
-            DrawTextCodepoint(
-                    font, 
-                    (uint8_t) word, 
-                    (Vector2) {c * GLYPH_SIZE * scale, r * TILE_SIZE * scale}, 
-                    GLYPH_SIZE * scale, 
-                    colors[word >> 12]
-            );
-            */
         }
     }
 }
@@ -155,7 +139,6 @@ void vdc_init(int user_scale, int user_monitor_width, int user_monitor_height)
     InitWindow(SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale, "EMULATOR");
 
     HideCursor();
-    // font = LoadFontEx("resources/fonts/Px437_IBM_EGA_8x8.ttf", 16, 0, 230);
 }
 
 void vdc_run() 
@@ -169,10 +152,9 @@ void vdc_run()
             else
                 vdc_display_pixels();
 
+
         EndDrawing();
     }
-
-    // UnloadFont(font);
 
     CloseWindow();
 

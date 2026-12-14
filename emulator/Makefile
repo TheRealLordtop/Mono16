@@ -3,4 +3,5 @@ all:
 	src/* \
 	-I include \
 	-I ../shared/include \
-	-lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+	../shared/raylib/libraylib.a \
+	-lGL -lm -lpthread -ldl -lrt -lX11

@@ -37,6 +37,8 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    printf("BINARY WRITTEN INTO THE FILE\n");
+
     clean_lines(lines, line_count);
     free(binary);
  

@@ -130,22 +130,20 @@ void cpu_run()
      
                 break;
             case OP_MOV:
-                if (fl & MF_IMMEDIATE) {
+                if (fl & MF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[ry];
-                }
      
                 if (exec_on_flags(fl))
                     regs[rx] = val;
      
                 break;
             case OP_LDR:
-                if (fl & TF_IMMEDIATE_ADDR) {
+                if (fl & TF_IMMEDIATE_ADDR)
                     addr = lsw;
-                } else {
+                else
                     addr = regs[ry];
-                }
      
                 if (fl & TF_BYTE) {
                     regs[rx]  =  mem[addr];
@@ -156,11 +154,10 @@ void cpu_run()
      
                 break;
             case OP_STR:
-                if (fl & TF_IMMEDIATE_ADDR) {
+                if (fl & TF_IMMEDIATE_ADDR)
                     addr = lsw;
-                } else {
+                else
                     addr = regs[ry];
-                }
      
                 if (fl & TF_IMMEDIATE_VAL) {
                     val = msw & 0x00FF;
@@ -177,11 +174,10 @@ void cpu_run()
      
                 break;
             case OP_ADD:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] + val;
      
@@ -190,11 +186,10 @@ void cpu_run()
      
                 break;
             case OP_SUB:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] - val;
      
@@ -204,11 +199,10 @@ void cpu_run()
      
                 break;
             case OP_MUL:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] * val;
      
@@ -217,11 +211,10 @@ void cpu_run()
      
                 break;
             case OP_DIV:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 if (!val) {
                     cpu_status = CPU_ERROR;
@@ -235,11 +228,10 @@ void cpu_run()
      
                 break;
             case OP_IOR:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] | val;
      
@@ -248,11 +240,10 @@ void cpu_run()
      
                 break;
             case OP_AND:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] & val;
      
@@ -262,11 +253,10 @@ void cpu_run()
      
                 break;
             case OP_XOR:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] ^ val;
      
@@ -275,11 +265,10 @@ void cpu_run()
      
                 break;
             case OP_SHR:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] >> val;
      
@@ -288,11 +277,10 @@ void cpu_run()
                 
                 break;
             case OP_SHL:
-                if (fl & AF_IMMEDIATE) {
+                if (fl & AF_IMMEDIATE)
                     val = lsw;
-                } else {
+                else
                     val = regs[rz];
-                }
      
                 regs[rx] = regs[ry] << val;
      
@@ -312,6 +300,8 @@ void cpu_run()
                 break;
             }
 
+            //printf("\nREGISTER DUMP: \n");
+            //cpu_dump();
             usleep(10);
         }
 

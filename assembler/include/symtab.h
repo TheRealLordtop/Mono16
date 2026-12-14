@@ -4,7 +4,7 @@
 #include "hardware.h"
 #include "text_processing.h"
 
-#define VARS_SIZE      256
+#define VARS_SIZE 1024
 
 typedef struct {
     char keyword[KEYWORD_SIZE];

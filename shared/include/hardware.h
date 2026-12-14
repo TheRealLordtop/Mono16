@@ -63,11 +63,14 @@
 #define AF_UPDATE_FL 0b0100
 
 // MEMORY
-#define OFST_MMIO    0xE000
-#define OFST_FB      0xED00
-#define OFST_BMP     0xF500
-#define OFST_SB      0xFD00
-#define OFST_FW      0xFF00
+#define OFST_MMIO           0xE000
+#define OFST_KRNL_VEC       0xEB00
+#define OFST_FB             0xED00
+#define OFST_BMP            0xF500
+#define OFST_SB             0xFD00
+#define OFST_FW             0xFF00
+
+#define KRNL_VEC_FS_MFS (OFST_KRNL_VEC + 2)
 
 // VIDEO
 #define REG_VDC_CTL 0xE000

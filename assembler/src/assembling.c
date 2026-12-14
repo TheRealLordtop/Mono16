@@ -106,7 +106,7 @@ char** extract_data_lines(char **lines, int line_count, int *data_line_count_ptr
         if (!tokens)
             return NULL;
 
-        if (line[0] == '.' && !parse_data_section(tokens)) {
+        if (!is_data_section(tokens)) {
             data_start = i;
             clean_tokens(tokens);
 
@@ -171,7 +171,7 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
         char *line = lines[i];
         char **tokens;
 
-        if (line[0] == ';')
+        if (line[0] == ';' || line[0] == '\0')
             continue;
 
         tokens = tokenize_line(line);
@@ -179,20 +179,21 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
         if (!tokens)
             return NULL;
 
-        if (line[0] == '.' && !parse_code_section(tokens, &code_addr)) {
-            code_start = i;
+        if (!parse_code_section(tokens, &code_addr)) {
+            code_start = i + 1;
             clean_tokens(tokens);
 
             break;
         } else if (!parse_def(tokens, &hex)) {
             err = set_var(tokens[1], hex);
-        } else if (is_op(tokens[0])) {
-            printf("ERROR: LINE %d INSTRUCTION BEFORE CODE SECTION\n", i + 1);
-            return NULL;
-        }
 
-        if (err) {
-            printf("ERROR: COULD NOT SET MACRO '%s'\n", tokens[0]);
+            if (err) {
+                printf("ERROR: COULD NOT SET MACRO '%s' AT LINE %d\n", tokens[0], i + 1);
+                return NULL;
+            }
+
+        } else {
+            printf("ERROR: INVALID TOKEN '%s' AT LINE %d\n", tokens[0], i + 1);
             return NULL;
         }
 
@@ -220,16 +221,24 @@ char** extract_code_lines(char **lines, int line_count, int *code_line_count_ptr
 
         if (!parse_label(tokens)) {
             err = set_var(tokens[0], addr);
+
+            if (err) {
+                printf("ERROR: COULD NOT SET LABEL '%s' AT LINE %d\n", tokens[0], i + 1);
+                return NULL;
+            }
         } else if (is_op(tokens[0])) {
             code_lines[j++] = line;
             addr += 4;
-            printf("CODE LINE %d: '%s'\n", i, line);
-        }
+        } else if (!is_data_section(tokens)) {
+            printf("CODE SECTION EXTRACTED\n");
+            clean_tokens(tokens);
 
-        if (err) {
-            printf("ERROR: COULD NOT SET LABEL '%s'\n", tokens[0]);
+            break;
+        } else {
+            printf("ERROR: INVALID TOKEN '%s' AT LINE %d\n", tokens[0], i + 1);
             return NULL;
         }
+
 
         clean_tokens(tokens);
     }
@@ -254,12 +263,13 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
         
     uint16_t addr = offset;
 
+    printf("\n");
+
     for (int i = 0; i < line_count; i++) { 
         char **tokens;
         uint32_t insn;
         int err;
 
-        printf("LINE    %2.0d: %s\n", i + 1, lines[i]);
 
         tokens = tokenize_line(lines[i]);
 
@@ -270,12 +280,14 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
 
         err = parse_insn(tokens, &insn);
 
+
         if (err) {
+            printf("%04X  --------  %s\n", addr, lines[i]);
             printf("ERROR: PARSING INSTRUCTION\n");
             return NULL;
         }
 
-        printf("ADDR: %04X: %04X\n\n", addr, insn);
+        printf("%04X  %08X  %s\n", addr, insn, lines[i]);
 
         code[j + 0] = (insn >> 24);
         code[j + 1] = (insn >> 16);
@@ -287,6 +299,8 @@ char* generate_code(char **lines, int line_count, int *code_size_ptr, uint16_t o
 
         clean_tokens(tokens);
     }
+
+    printf("\n");
 
     *code_size_ptr = j;
 
@@ -340,6 +354,9 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
 
     set_var("HEAP_PTR", offset + data_i);
 
+    if (data_i & 1)
+        data_i++;
+
     *data_size_ptr = data_i;
 
     return data;
@@ -371,7 +388,7 @@ char* assemble(char **lines, int line_count, int *binary_size_ptr) {
         return NULL;
     }
 
-    data = generate_data(data_lines, data_line_count, &data_size, code_line_count * 4);
+    data = generate_data(data_lines, data_line_count, &data_size, code_addr + code_line_count * 4);
 
     if (!data) {
         printf("ERROR: GENERATING DATA\n");
@@ -399,6 +416,8 @@ char* assemble(char **lines, int line_count, int *binary_size_ptr) {
     free(data);
 
     *binary_size_ptr = code_size + data_size;
+
+    printf("BINARY ASSEMBLED\n");
 
     return binary;
 }

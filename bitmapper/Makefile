@@ -1,6 +1,7 @@
 all:
 	gcc -o ../draw.x86-64 \
 	src/draw.c \
-	-lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+	../shared/raylib/libraylib.a \
+	-lGL -lm -lpthread -ldl -lrt -lX11
 
 

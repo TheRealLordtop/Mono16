@@ -25,6 +25,8 @@ int parse_hex(char* str, uint16_t *num_ptr)
             num += (1 << 4 * j) * (c - '0');
         } else if (c >= 'A' && c <= 'F') {
             num += (1 << 4 * j) * (c - 'A' + 10);
+        } else if (i == 0 && c == '-') {
+            num = ~num + 1;
         } else {
             return 1;
         }
@@ -48,6 +50,8 @@ int parse_dec(char* str, uint16_t *num_ptr)
 
         if (c >= '0' && c <= '9') {
             num += (uint16_t) (pow(10.0, (double) j)) * (c - '0');
+        } else if (i == 0 && c == '-') {
+            num = ~num + 1;
         } else {
             return 1;
         }
@@ -70,6 +74,39 @@ int parse_char(char *str, uint16_t *num_ptr)
     *num_ptr = (uint16_t) str[1];
 
     return 0;
+}
+
+char* parse_string(char *str, int *data_size_ptr) 
+{
+    char *data;
+    int str_len = strlen(str);
+
+    data = calloc(str_len - 1, sizeof(char));
+
+    if (!data) {
+        printf("ERROR: COULD NOT ALLOCATE STRING\n");
+        return NULL;
+    }
+
+    memcpy(data, str + 1, str_len - 2);
+
+    *data_size_ptr = str_len - 1;
+
+    return data;
+}
+
+int is_string(char *str) {
+    int str_len = strlen(str);
+
+    if (str_len > 64) {
+        printf("ERROR: STRING IS TOO LARGE\n");
+        return 0;
+    }
+
+    if (str[0] != '"' || str[str_len - 1] != '"')
+        return 0;
+
+    return 1;
 }
 
 int is_op(char *str) 
@@ -106,7 +143,8 @@ int parse_op(char *str, uint16_t *op_ptr)
     return 1;
 }
 
-int parse_reg(char *str, uint16_t *reg_ptr) {
+int parse_reg(char *str, uint16_t *reg_ptr) 
+{
     if (strlen(str) != REG_STR_LEN)
         return 1;
 
@@ -183,7 +221,7 @@ int parse_def(char **tokens, uint16_t *num_ptr)
     if (strcmp(tokens[0], "DEF"))
         return 1;
 
-    if (parse_hex(tokens[2], &num) && parse_dec(tokens[2], &num))
+    if (parse_hex(tokens[2], &num) && parse_dec(tokens[2], &num) && parse_char(tokens[2], &num))
         return 1;
 
     *num_ptr = num;
@@ -209,7 +247,7 @@ int parse_code_section(char **tokens, uint16_t *start_addr)
     return 0;
 }
 
-int parse_data_section(char **tokens) 
+int is_data_section(char **tokens) 
 {
     if (strcmp(tokens[0], ".SECTION"))
         return 1;
@@ -226,41 +264,56 @@ char* parse_set_data(char **tokens, int *data_size_ptr)
     char *data;
     int data_size = -1;
 
-    data = calloc(64, sizeof(char));
-
-    if (!data) {
-        printf("ERROR: COULD NOT ALLOCATE DATA\n");
-        return NULL;
-    }
-
     if (strcmp(tokens[0], "SET")) {
         printf("ERROR: INVALID FIRST TOKEN IN DATA SECTION\n");
         return NULL;
     }
 
-    if (!parse_hex(tokens[2], &num)
-        || !parse_dec(tokens[2], &num)
-        || !resolve_var(tokens[2], &num)
-        || !parse_char(tokens[2], &num)) {
-    } else {
-        printf("ERROR: INVALID EXPRESSION IN DATA SECTION\n");
-        return NULL;
-    }
+    if (!strcmp(tokens[3], "BYTE")
+        && (!parse_hex(tokens[2], &num)
+        ||  !parse_dec(tokens[2], &num)
+        ||  !resolve_var(tokens[2], &num)
+        ||  !parse_char(tokens[2], &num))) {
 
-    if (!strcmp(tokens[3], "BYTE")) {
         data_size = 1;
-    } else if (!strcmp(tokens[3], "WORD")) {
-        data_size = 2;
-    } else {
-        printf("ERROR: INVALID SIZE IN DATA SECTION\n");
-        return NULL;
-    }
+        data = calloc(data_size, sizeof(char));
 
-    if (data_size == 2) {
-        data[0] = num & 0xFF;
-        data[1] = (num >> 8) & 0xFF;
-    } else if (data_size == 1) {
-        data[0] = num & 0xFF;
+        if (!data)
+            return NULL;
+
+        memcpy(data, &num, data_size);
+
+    } else if (!strcmp(tokens[3], "WORD")
+        && (!parse_hex(tokens[2], &num)
+        ||  !parse_dec(tokens[2], &num)
+        ||  !resolve_var(tokens[2], &num)
+        ||  !parse_char(tokens[2], &num))) {
+
+        data_size = 2;
+        data = calloc(data_size, sizeof(char));
+
+        if (!data)
+            return NULL;
+
+        memcpy(data, &num, data_size);
+
+    } else if (!strcmp(tokens[3], "BLOCK") && !parse_dec(tokens[2], &num)) {
+
+        data_size = num;
+        data = calloc(data_size, sizeof(char));
+
+        if (!data)
+            return NULL;
+
+    } else if (!strcmp(tokens[3], "STRING") && is_string(tokens[2])) {
+        data = parse_string(tokens[2], &data_size);
+
+        if (!data)
+            return NULL;
+
+    } else {
+        printf("ERROR: PARSING DATA SECTION\n");
+        return NULL;
     }
 
     *data_size_ptr = data_size;

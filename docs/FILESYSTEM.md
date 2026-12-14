@@ -1,3 +1,8 @@
+# Disk layout
+
+1. KERNEL - sectors 0-31
+2. LINK TABLE - sectors 32-159
+
 # Link table
 
 ## Entry
@@ -11,7 +16,7 @@ SRNN
 ```
 
 - 3: status
-- 2: unused/reserved
+- 2: not used
 - 1-0: next sector
 
 # Directory

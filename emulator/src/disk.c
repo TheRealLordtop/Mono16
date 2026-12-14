@@ -41,7 +41,8 @@ void dsk_run() {
                     DSK_SEC_SIZE, 
                     head
                 ); 
-                usleep(500000);
+
+                usleep(100000);
 
                 printf("DSK: READING DONE %04X\n", sector);
      
@@ -59,9 +60,11 @@ void dsk_run() {
                     DSK_SEC_SIZE, 
                     head
                 ); 
-                usleep(500000);
+
+                fflush(head);
 
                 printf("DSK: WRITING DONE %04X\n", sector);
+                usleep(100000);
      
                 mem[REG_DSK_STA] = DSK_STA_READY;
                 break;

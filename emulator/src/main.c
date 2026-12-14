@@ -41,9 +41,6 @@ int main(int argc, char **argv) {
     pthread_join(dsk_thread, NULL); 
     pthread_join(cpu_thread, NULL);
 
-    dsk_off();
-
-
     return 0;
 }
 

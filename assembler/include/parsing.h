@@ -7,7 +7,7 @@
 #define OP_STR_LEN       3
 #define FLAG_STR_LEN     3
 #define SIZE_STR_LEN     4
-#define HEX_STR_LEN      5
+#define HEX_STR_LEN      6
 
 int parse_hex(char* str, uint16_t* num_ptr);
 
@@ -31,7 +31,7 @@ int parse_def(char **tokens, uint16_t *hex_ptr);
 
 int parse_code_section(char **tokens, uint16_t *start_addr);
 
-int parse_data_section(char **tokens);
+int is_data_section(char **tokens);
 
 char* parse_set_data(char **tokens, int *data_size_ptr);
 

@@ -111,6 +111,7 @@ char** tokenize_line(char* line)
 {
     char **tokens;
     char token[KEYWORD_SIZE];
+    int is_literal = 0;
     int i = 0;
     int j = 0;
 
@@ -136,7 +137,12 @@ char** tokenize_line(char* line)
     for (int k = 0; k < strlen(line) && i < TOKENS_PER_LINE && j < KEYWORD_SIZE; k++) {
         char c = line[k];
 
-        if (c == ' ') {
+        if ((c == '"' || c == '\'') && !is_literal)
+            is_literal = 1; 
+        else if ((c == '"' || c == '\'') && is_literal)
+            is_literal = 0; 
+
+        if (c == ' ' && !is_literal) {
             strncpy(tokens[i++], token, KEYWORD_SIZE - 1);
             memset(token, '\0', KEYWORD_SIZE);     
             j = 0;
