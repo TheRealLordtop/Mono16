@@ -16,3 +16,5 @@ for source in $(ls $1); do
 
     cat link_buffer >> $2
 done
+
+rm link_buffer

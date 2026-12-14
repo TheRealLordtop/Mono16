@@ -83,7 +83,7 @@ void mem_reset()
 
 
     mem_load("machine/firmware.bin", OFST_FW);
-    mem_load("machine/bitmap_custom.bin", OFST_BMP);
+    mem_load("machine/glyphs_mono16.bin", OFST_BMP);
 
     printf("MEM: FIRMWARE MAPPED\n");
 }
