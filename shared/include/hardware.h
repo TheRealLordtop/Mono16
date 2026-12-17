@@ -64,7 +64,6 @@
 
 // MEMORY
 #define OFST_MMIO           0xE000
-#define OFST_KRNL_VEC       0xEB00
 #define OFST_FB             0xED00
 #define OFST_BMP            0xF500
 #define OFST_SB             0xFD00
@@ -101,12 +100,14 @@
 
 // KERNEL VECTORS
 #define VEC_TERM_RESET          0x0000
-#define VEC_TERM_SET_CURSOR     0x0002
-#define VEC_TERM_MOVE_CURSOR    0x0004
-#define VEC_TERM_NEW_LINE       0x0006
-#define VEC_TERM_PUT_CHAR       0x0008
-#define VEC_TERM_PUT_STRING     0x000A
-#define VEC_TERM_PUT_HEX        0x000C
+#define VEC_TERM_TOGGLE_CURSOR  0x0002
+#define VEC_TERM_SET_CURSOR     0x0004
+#define VEC_TERM_MOVE_CURSOR    0x0006
+#define VEC_TERM_NEW_LINE       0x0008
+#define VEC_TERM_PUT_CHAR       0x000A
+#define VEC_TERM_PUT_STRING     0x000C
+#define VEC_TERM_PUT_HEX        0x000E
+#define VEC_INPUT_GET_KEY       0x0010
 
 #endif
 

@@ -9,7 +9,7 @@
 #include "parsing.h"
 #include "symtab.h"
 
-int var_i = 29;
+int var_i = 31;
 
 int set_var(char *str, uint16_t val) 
 {
@@ -348,10 +348,10 @@ char* generate_data(char **data_lines, int data_line_count, int *data_size_ptr, 
         clean_tokens(tokens);
     }
 
-    set_var("EDGE", offset + data_i);
-
     if (data_i & 1)
         data_i++;
+
+    set_var("EDGE", offset + data_i);
 
     *data_size_ptr = data_i;
 
